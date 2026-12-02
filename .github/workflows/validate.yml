@@ -84,10 +84,13 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Write dummy secrets
-        # The real secrets.yaml is gitignored and absent in CI.
+        # The real secrets.yaml is gitignored and absent in CI. api_key is a
+        # dummy 32-byte key (base64 of dummy-api-key-for-ci-not-secret!) so the
+        # examples' api encryption validates.
         run: |
           echo 'wifi_ssid: "dummy-ssid"' > secrets.yaml
           echo 'wifi_password: "dummy-password"' >> secrets.yaml
+          echo 'api_key: "ZHVtbXktYXBpLWtleS1mb3ItY2ktbm90LXNlY3JldCE="' >> secrets.yaml
 
       - name: Localize examples to the working tree
         run: python3 tools/localize-examples.py
@@ -209,10 +212,13 @@ jobs:
             pio-
 
       - name: Write dummy secrets
-        # The real secrets.yaml is gitignored and absent in CI.
+        # The real secrets.yaml is gitignored and absent in CI. api_key is a
+        # dummy 32-byte key (base64 of dummy-api-key-for-ci-not-secret!) so the
+        # examples' api encryption validates.
         run: |
           echo 'wifi_ssid: "dummy-ssid"' > secrets.yaml
           echo 'wifi_password: "dummy-password"' >> secrets.yaml
+          echo 'api_key: "ZHVtbXktYXBpLWtleS1mb3ItY2ktbm90LXNlY3JldCE="' >> secrets.yaml
 
       - name: Localize examples to the working tree
         run: python3 tools/localize-examples.py
