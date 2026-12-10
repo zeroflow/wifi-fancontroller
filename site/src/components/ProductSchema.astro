@@ -30,60 +30,18 @@ const schema = {
     },
     "reviewBody": r.body,
   })),
-  "offers": [
-    {
-      "@type": "Offer",
-      "url": "https://www.elecrow.com/wifi-fancontroller1.html",
-      "priceCurrency": "USD",
-      "price": "35.99",
-      "availability": "https://schema.org/InStock",
-      "seller": {
-        "@type": "Organization",
-        "name": "Elecrow"
-      },
-      "shippingDetails": {
-        "@type": "OfferShippingDetails",
-        "shippingDestination": {
-          "@type": "DefinedRegion",
-          "addressCountry": "US"
-        },
-        "deliveryTime": {
-          "@type": "ShippingDeliveryTime",
-          "handlingTime": {
-            "@type": "QuantitativeValue",
-            "minValue": "1",
-            "maxValue": "3",
-            "unitCode": "d"
-          },
-          "transitTime": {
-            "@type": "QuantitativeValue",
-            "minValue": "7",
-            "maxValue": "14",
-            "unitCode": "d"
-          }
-        }
-      },
-      "hasMerchantReturnPolicy": {
-        "@type": "MerchantReturnPolicy",
-        "applicableCountry": "US",
-        "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
-        "merchantReturnDays": "30",
-        "returnMethod": "https://schema.org/ReturnByMail",
-        "returnFees": "https://schema.org/ReturnShippingFees"
-      }
-    },
-    {
-      "@type": "Offer",
-      "url": "https://www.tindie.com/products/zeroflow/esp32-wifi-fancontroller/",
-      "priceCurrency": "USD",
-      "price": "54.99",
-      "availability": "https://schema.org/InStock",
-      "seller": {
-        "@type": "Organization",
-        "name": "Tindie"
-      }
-    }
-  ],
+  // AggregateOffer, not Offer: this page links to the shops but does not sell itself.
+  // Offer with a price makes Google treat it as a merchant listing (shipping/returns
+  // required); AggregateOffer keeps it a product snippet with price range + rating.
+  "offers": {
+    "@type": "AggregateOffer",
+    "priceCurrency": "USD",
+    "lowPrice": "35.99",
+    "highPrice": "54.99",
+    "offerCount": "2",
+    "availability": "https://schema.org/InStock",
+    "url": "https://fancontroller.arthofer.dev/"
+  },
   "additionalProperty": [
     { "@type": "PropertyValue", "name": "MCU", "value": "ESP32-S2" },
     { "@type": "PropertyValue", "name": "Fan Channels", "value": "4x PWM" },
