@@ -4,11 +4,11 @@ version = "0.1.0"
 description = "Hardware-in-the-loop harness for the WiFi Fan Controller firmware"
 requires-python = ">=3.12"
 dependencies = [
-    "aioesphomeapi==46.12.0",
-    "esptool==5.4.0",
+    "aioesphomeapi==46.25.1",
+    "esptool==5.6.0",
     # OTA client only (hil/ota.py runs esphome.espota2 in a worker subprocess); the same
     # ESPHome release the firmware is built with. See dependency-metadata below.
-    "esphome==2026.10.1",
+    "esphome==2026.11.3",
     "pytest==9.2.0",
     "pytest-timeout==2.4.0",
 ]
@@ -25,8 +25,8 @@ environments = ["sys_platform == 'linux'"]
 # need another package, the import fails loudly and that package gets its own review.
 [[tool.uv.dependency-metadata]]
 name = "esphome"
-version = "2026.10.1"
-requires-dist = ["aioesphomeapi==46.12.0"]
+version = "2026.11.3"
+requires-dist = ["aioesphomeapi==46.25.1"]
 
 [tool.pytest.ini_options]
 markers = [
