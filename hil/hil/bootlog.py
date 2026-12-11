@@ -17,27 +17,29 @@ BOOTLOADER_ERROR_RE = re.compile(r"^E \(\d+\) ")
 # `[D][esp-idf:000]: E (641) rmt: ...`. The wrapper level hides the severity, so look inside.
 IDF_FORWARDED_ERROR_RE = re.compile(r"^\[[A-Z]\]\[esp-idf:\d+\]: E \(\d+\) ")
 # D-14 amendment (2026-11-02): the one narrow, expiring exception to "no allowlist".
-# ESPHome 2026.10.1's http_request update task (HttpRequestUpdate::update_task -> http_read_fully ->
+# The http_request update task in ESPHome 2026.10.1 and 2026.11.3 (HttpRequestUpdate::update_task -> http_read_fully ->
 # App.feed_wdt() -> esp_task_wdt_reset()) feeds the task watchdog from a task that is not subscribed to
 # it, so ESP-IDF prints this line on roughly 2 boots in 87 on DUT A. HttpContainerIDF::feed_wdt() guards
 # the same call with esp_task_wdt_status(nullptr) == ESP_OK; http_read_fully does not. It is an upstream
 # bug, harmless at runtime, and not something the HIL firmware can avoid without changing the product.
-# EXPIRY: remove this entry when the ESPHome pin moves past 2026.10.1 to a release with the fix.
+# Re-checked for 2026.11.3 (2026-12-11): http_read_fully still calls App.feed_wdt() unguarded, and the
+# arduino-esp32 3.3.12 / ESP-IDF 5.5.6 base is unchanged, so task_wdt line 707 still applies.
+# EXPIRY: remove this entry when the ESPHome pin moves past 2026.11.3 to a release with the fix.
 # test_bootlog.test_allowlist_does_not_outlive_its_esphome_pin fails the moment the pin changes while
 # the entry exists, so it cannot outlive the pin silently.
 ALLOWED_ERRORS = (
     {
         "regex": re.compile(r"^E \(\d+\) task_wdt: esp_task_wdt_reset\(707\): task not found$"),
         "max_per_boot": 1,
-        "valid_for_esphome": "2026.10.1",
-        "reason": "ESPHome 2026.10.1 http_request update task feeds the TWDT without being subscribed (upstream bug)",
+        "valid_for_esphome": "2026.11.3",
+        "reason": "ESPHome 2026.11.3 http_request update task feeds the TWDT without being subscribed (upstream bug)",
     },
 )
 # ROM normal-boot codes from the hil-rig README table.
 NORMAL_BOOT = {"esp32s2": "boot:0x8", "esp32c6": "boot:0x6f"}
 # ROM download-mode codes from the same table: what the chip prints after the Bootloader button.
 DOWNLOAD_BOOT = {"esp32s2": "boot:0x0", "esp32c6": "boot:0x67"}
-# ESPHome safe_mode (pinned 2026.10.1, components/safe_mode/safe_mode.cpp). SAFE MODE IS ACTIVE (W)
+# ESPHome safe_mode (pinned 2026.11.3, components/safe_mode/safe_mode.cpp). SAFE MODE IS ACTIVE (W)
 # is logged once safe mode is up, whether it was entered by the safe mode button ("Manual mode", I)
 # or by a boot loop (which also logs "Boot loop detected", E). The line "Restarting in safe mode"
 # is the running image announcing the reboot and is deliberately NOT a match: the DUT is not in
@@ -129,7 +131,7 @@ ALLOWLISTED_REPORT = "allowlisted-errors.json"
 def _report_allowed(allowed, label):
     """Print, warn and append every allowlisted line as "<label>: <line>" to reports/allowlisted-errors.json."""
     for line in allowed:
-        message = "ALLOWLISTED boot-log line (D-14 amendment, expires with the ESPHome 2026.10.1 pin): %s" % line
+        message = "ALLOWLISTED boot-log line (D-14 amendment, expires with the ESPHome 2026.11.3 pin): %s" % line
         print("WARNING: " + message)
         warnings.warn(message, stacklevel=3)
     reports = config.reports_dir()

@@ -76,7 +76,7 @@ def test_debug_line_that_merely_mentions_an_error_is_not_an_error_line():
 
 
 # ROM download mode, ESPHome safe mode and the boot-confirmation line (HARN-03, HARN-12).
-# The strings are the ones in the pinned ESPHome 2026.10.1 safe_mode component (safe_mode.cpp).
+# The strings are the ones in the pinned ESPHome 2026.11.3 safe_mode component (safe_mode.cpp).
 
 DOWNLOAD_S2 = "ESP-ROM:esp32s2-rc4-20191025\r\nrst:0x1 (POWERON),boot:0x0 (DOWNLOAD(USB/UART0))\r\nwaiting for download\r\n"
 ACTIVE = "%s[0;33m[W][safe_mode:248]: SAFE MODE IS ACTIVE%s[0m\r\n" % (ESC, ESC)
@@ -137,7 +137,7 @@ def test_boot_ok_matches_the_pinned_string_only():
     assert not bootlog.BOOT_OK_RE.search("[I][safe_mode:1]: Boot seems fine\r\n")
 
 
-# D-14 amendment: one narrow, expiring exception for the ESPHome 2026.10.1 task_wdt line.
+# D-14 amendment: one narrow, expiring exception for the ESPHome 2026.11.3 task_wdt line.
 
 WDT = "E (4321) task_wdt: esp_task_wdt_reset(707): task not found"
 PYPROJECT = Path(__file__).resolve().parents[2] / "pyproject.toml"

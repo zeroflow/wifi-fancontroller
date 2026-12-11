@@ -5,7 +5,7 @@ Runs inside the pinned ESPHome container (ghcr.io/esphome/esphome:<pin>), stdlib
 plus the image's PyYAML, from the repository root:
 
     docker run --rm -v "$PWD":/repo -w /repo --entrypoint python3 \\
-        ghcr.io/esphome/esphome:2026.10.1 \\
+        ghcr.io/esphome/esphome:2026.11.3 \\
         hil/tools/build_image.py --all --out hil-out --commit "$(git rev-parse HEAD)"
 
 Output, and nothing else, in --out:
