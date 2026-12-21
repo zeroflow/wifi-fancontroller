@@ -92,7 +92,7 @@ wifi:
 
 Keep the framework your board shipped with: `esp-idf` on Rev 1.0, `arduino` on Rev 2.0 to 3.3. Switching it can brick the board.
 
-**Building on the ready-made image.** `fancontroller-rev3.3-esp32s2.web.yaml` already contains `temperature_curve`, `onboard_rgb` and `usr_buttons_mode`. If you include it as a package, do not add those modules again, the duplicate ids stop the build. To swap the curve for another temperature module, start from `modules/web_only.yaml` as above instead.
+**Building on the ready-made image.** `fancontroller-rev3.3-esp32s2.web.yaml` already contains `temperature_curve` with the curve editor, `onboard_rgb` and `usr_buttons_mode`. If you include it as a package, do not add those modules again, the duplicate ids stop the build. To swap the curve for another temperature module, start from `modules/web_only.yaml` as above instead.
 
 **WiFi without a hotspot.** The ready-made images leave out `wifi: ap:` and `captive_portal:`. An open fallback hotspot with a captive portal lets anyone in radio range change the WiFi credentials without a login. For the same protection in your own configuration, leave them out too and add `improv_serial:` if you want to set WiFi over USB.
 
@@ -124,6 +124,7 @@ The module groups the hardware entities: Fans (weight 10), Sensors (20) and Stat
 | `onboard_rgb.yaml` | `grp_onboard_rgb` | 300 | Onboard RGB | `onboard_rgb_web_group` |
 | `usr_buttons.yaml` | `grp_usr_buttons` | 400 | USR Buttons | `usr_buttons_web_group` |
 | `usr_buttons_mode.yaml` | `grp_usr_buttons_mode` | 410 | USR Buttons with Auto/Manual Mode | `usr_buttons_mode_web_group` |
+| `curve_editor.yaml` | none | none | Curve Editor, above all groups | none |
 
 The group IDs and weights match the copy-paste snippets on each module's own page, so an overlay and a hand-written snippet never disagree. To rename a group, pass its name variable:
 
@@ -139,6 +140,13 @@ packages:
 ```
 
 A module without an overlay still works; its entities appear in the default list instead of a named group.
+
+**Curve editor.** `curve_editor.yaml` is not a group overlay. It replaces the ten sliders of `temperature_curve.yaml` with a graph whose points can be dragged, and belongs next to `temperature_curve.yaml` and its group overlay, after `modules/web_only.yaml` in `packages:`. It switches `web_server` to `local: false` with an empty `js_url` and serves its own script as `/0.js`: the editor followed by the unchanged standard web UI of the ESPHome release pin. The page still loads nothing from the internet. If the editor cannot start, the page shows the ten sliders. The script is built for the release pin by `tools/build_web_ui.py`, so use the overlay only with that ESPHome version. The ready-made Rev 3.3 image includes it.
+
+```yaml
+packages:
+  curve_editor_web: github://zeroflow/wifi-fancontroller/modules/web/curve_editor.yaml@main
+```
 
 **Limit: nested ids.** `!extend` only reaches entities declared with their own top-level `id:`. Entities nested inside one sensor platform entry, such as the temperature and humidity of the onboard HDC1080 or the readings of the BME680 and SCD41 [Qwiic examples](/reference/qwiic/), cannot be moved into a group and show up in the default list of their kind.
 

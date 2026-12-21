@@ -8,7 +8,8 @@
 # BOOT for 3 s and sets the admin password in the web UI. See
 # /getting-started/web-only/ on the product site.
 #
-# Included controls: the temperature curve (modules/temperature_curve.yaml),
+# Included controls: the temperature curve (modules/temperature_curve.yaml)
+# with the curve editor (modules/web/curve_editor.yaml),
 # the onboard RGB mode (modules/onboard_rgb.yaml) and the USR buttons with
 # auto/manual mode (modules/usr_buttons_mode.yaml), each with its web UI
 # group. The external NeoPixel port is left out on purpose; the Home
@@ -23,6 +24,9 @@ packages:
   # Temperature curve, switchable per fan with "Auto Control Fan 1" to "Fan 4"
   temperature_curve: github://zeroflow/wifi-fancontroller/modules/temperature_curve.yaml@main
   temperature_curve_web: github://zeroflow/wifi-fancontroller/modules/web/temperature_curve.yaml@main
+  # Curve editor: drag the five curve points on a graph instead of ten
+  # sliders. Served by the board itself, nothing comes from the internet.
+  curve_editor_web: github://zeroflow/wifi-fancontroller/modules/web/curve_editor.yaml@main
   # Onboard fan LEDs: Off, Temperature or RPM. In Temperature mode the colour
   # range runs from the lowest to the highest curve point.
   onboard_rgb:

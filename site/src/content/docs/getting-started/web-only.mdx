@@ -76,12 +76,17 @@ After logging in you find these groups:
 | Sensor and Control | Temperature and humidity of the onboard sensor |
 | Fans | The four fans: on, off and speed |
 | Sensors | The RPM of each fan |
-| Temperature Curve | Five curve points (temperature and fan speed), the Silent, Balanced, Aggressive and Server presets, the current curve output and one "Auto Control Fan" switch per fan |
+| Curve Editor | The temperature curve as a graph with five points you can drag, the current temperature and the current working point |
+| Temperature Curve | The Silent, Balanced, Aggressive and Server presets, the current curve output and one "Auto Control Fan" switch per fan |
 | Onboard RGB | What the fan LEDs show (Off, Temperature or RPM), their brightness and "RGB Full RPM" |
 | USR Buttons with Auto/Manual Mode | One "Manual Override" switch per fan and "Clear Fan Overrides" |
 | Status | Access state, admin password and firmware update |
 
 **Temperature curve.** The curve controls all four fans from the onboard temperature sensor right after flashing. To set a fan by hand, switch its "Auto Control Fan" off first, otherwise the curve overrides your setting at the next update. See [Temperature Curve](/reference/modules/temperature-curve/) for how the points work.
+
+**Curve editor.** The graph at the top of the page shows the curve with the temperature across and the fan speed upwards. Drag a point with the mouse or your finger; it snaps to 0.5 °C and 1 %. The board saves the point when you let go, there is no save button. If saving fails, for example because the board dropped off the network, a red note appears below the graph and the point jumps back to the value the board has. The dashed line marks the current temperature and the orange dot the speed the curve sets for it right now. Points may pass each other; the board always reads them sorted by temperature. A preset, or a change from a second browser, moves the points in the graph without reloading.
+
+If the graph does not appear, the page shows the ten sliders Curve Temperature 1 to 5 and Curve Speed 1 to 5 in the Temperature Curve group instead. They set the same values.
 
 **Onboard RGB.** In RPM mode (the default) each fan LED goes from red (stopped) to green at the RPM set in "RGB Full RPM". Set that to your fans' top speed. In Temperature mode all four LEDs go from blue at the lowest curve point to red at the highest. Off leaves the LEDs to you. See [Onboard RGB](/reference/modules/onboard-rgb/).
 
