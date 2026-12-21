@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from . import RigError, baseline, config, contract, golden, manifest, nvs, preflight, redact, summary, teardown
+from . import RigError, baseline, config, contract, golden, manifest, nvs, preflight, recovery, redact, summary, teardown
 from .dut import Dut
 from .flasher import Flasher
 from .serial_tap import SerialTap
@@ -309,6 +309,7 @@ STALE_REPORTS = (
     "raw/summary.md",
     "final-image.json",
     "teardown-flash-dut-a.json",
+    recovery.WEBONLY_RESTORE_FLASH_REPORT,
     baseline.REPORT,
     baseline.FLASH_REPORT,
     "upgrade-dut-a.json",

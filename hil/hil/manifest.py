@@ -1,9 +1,10 @@
 """Manifest verification: the only route from a build to hardware (CI-01).
 
 load_verified() raises RigError on any mismatch, before any button press. Schema 2
-lists one entry per image (role commit, qc-auto, canary or broken). Only the commit image
-is `final`: it is the one that may stay on DUT A or enter the last-green store (D-25).
-The broken image (D-40) is an OTA-only file: no factory file, never final, never a heal image.
+lists one entry per image (role commit, qc-auto, canary, broken or webonly). Only the commit
+image is `final`: it is the one that may stay on DUT A or enter the last-green store (D-25).
+The broken image (D-40) and the webonly image (the Web Only firmware, no API) are OTA-only
+files: no factory file, never final, never a heal image.
 Every error names a field, never a hash value or a path outside the firmware directory.
 """
 
@@ -25,6 +26,7 @@ ROLE_BUILD_ID_RE = {
     "qc-auto": re.compile(r"^3\.2\+qc\.([0-9a-f]{12})(\.local)?$"),
     "canary": re.compile(r"^3\.2\+canary\.([0-9a-f]{12})(\.local)?$"),
     "broken": re.compile(r"^3\.2\+broken\.([0-9a-f]{12})(\.local)?$"),
+    "webonly": re.compile(r"^3\.2\+webonly\.([0-9a-f]{12})(\.local)?$"),
 }
 BUILD_ID_RE = ROLE_BUILD_ID_RE["commit"]
 BARE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")

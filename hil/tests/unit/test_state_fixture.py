@@ -23,6 +23,7 @@ LABEL = contract.SERIAL_CONNECTED["A"].removesuffix(" Serial Connected")  # supe
 
 COMMIT_ID = "3.2+hil." + "c" * 12
 QC_ID = "3.2+qc." + "c" * 12
+WEBONLY_ID = "3.2+webonly." + "c" * 12
 
 FAKES = '''
 import json
@@ -36,7 +37,7 @@ from hil import RigError, contract
 from hil.budget import ResetBudgetExhausted, SafeModeError
 
 SCRIPT = json.loads(os.environ["SCRIPT"])
-IDS = {"commit": "%s", "qc-auto": "%s"}
+IDS = {"commit": "%s", "qc-auto": "%s", "webonly": "%s"}
 
 
 def event(*parts):
@@ -50,6 +51,12 @@ class FakeDut:
     def __init__(self):
         self.probes = list(SCRIPT.get("probes", []))
         self.settles = list(SCRIPT.get("settles", []))
+        self.no_api = list(SCRIPT.get("no_api", []))
+
+    def confirm_without_api(self, build_id):
+        problems = self.no_api.pop(0) if self.no_api else []
+        event("confirm_without_api", build_id, len(problems))
+        return problems
 
     def probe(self, key):
         event("probe", key) if SCRIPT.get("log_keys") else event("probe")
@@ -178,7 +185,7 @@ def dut_link():
     return FakeLink()
 
 
-''' % (COMMIT_ID, QC_ID)
+''' % (COMMIT_ID, QC_ID, WEBONLY_ID)
 
 BODY = '''
 pytestmark = pytest.mark.image({marker})
@@ -360,3 +367,49 @@ def test_every_clean_check_wants_a_session_from_after_the_latest_reset_press(tmp
     _proc, events = run(tmp_path, script)
     afters = [e for e in events if e.startswith("after ")]
     assert afters == ["after None", "after None", "after 123.5"]
+
+
+# ---- a role without API (dut.NO_API_ROLES): confirmed on UART0 and the ports, never over the API ----------
+
+
+def test_commit_to_webonly_checks_the_api_before_and_the_no_api_signals_after(tmp_path):
+    proc, events = run(tmp_path, {"probes": ["commit"]}, marker='before="commit", after="webonly"')
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert events == [
+        "probe", "wait_connected " + COMMIT_ID, "settle 0",
+        "body",
+        "confirm_without_api %s 0" % WEBONLY_ID,
+    ]
+
+
+def test_a_webonly_test_never_probes_settles_or_resets(tmp_path):
+    proc, events = run(tmp_path, {"default_probe": "boom"}, marker='"webonly"')
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert events == ["confirm_without_api %s 0" % WEBONLY_ID, "body", "confirm_without_api %s 0" % WEBONLY_ID]
+
+
+def test_a_webonly_precondition_problem_fails_naming_it_and_the_test_does_not_run(tmp_path):
+    proc, events = run(tmp_path, {"no_api": [["port 80 refuses", "2 ROM boot banners since reset_3, expected 1"]]}, marker='"webonly"')
+    assert proc.returncode != 0
+    assert (
+        "precondition: %s is not on a confirmed webonly image: port 80 refuses; 2 ROM boot banners since reset_3, expected 1"
+        % LABEL
+    ) in proc.stdout
+    assert "body" not in events and "reset" not in events
+
+
+def test_a_webonly_after_problem_fails_without_an_en_reset(tmp_path):
+    proc, events = run(tmp_path, {"probes": ["commit"], "no_api": [["API port 6053 answers"]]}, marker='before="commit", after="webonly"')
+    assert proc.returncode != 0
+    assert "%s did not end on a confirmed webonly image: API port 6053 answers" % LABEL in proc.stdout
+    assert "body" in events and "reset" not in events and "wait_confirmed link" not in events
+
+
+def test_webonly_to_commit_confirms_without_api_before_and_with_the_full_api_check_after(tmp_path):
+    proc, events = run(tmp_path, {"probes": ["commit"]}, marker='before="webonly", after="commit"')
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert events == [
+        "confirm_without_api %s 0" % WEBONLY_ID,
+        "body",
+        "probe", "wait_connected " + COMMIT_ID, "settle 0",
+    ]

@@ -116,6 +116,7 @@ jobs:
             hil-out/qc-auto-3.2.ota.bin
             hil-out/canary-3.2.ota.bin
             hil-out/broken-3.2.ota.bin
+            hil-out/webonly-3.2.ota.bin
             hil-out/manifest.json
           if-no-files-found: error
           retention-days: 7

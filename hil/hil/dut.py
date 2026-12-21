@@ -42,9 +42,17 @@ SETTLE_S = 10  # one shared deadline for the whole of Dut.settle
 SAFE_MODE_DETECT_S = 45  # most a safe-mode press may take until SAFE MODE IS ACTIVE shows on UART0
 PORT_PROBE_S = 2  # TCP connect deadline of the OTA / API port probes after an API timeout
 OTA_PORT = 3232
+# A password OTA the webonly image must refuse (ota_password_refused): the refusal comes right after the auth
+# exchange, within a second or two; this deadline only bounds an unreachable DUT (espota2's retries).
+OTA_REFUSAL_S = 45
+HTTP_PORT = 80
 # D-36: the pseudo-role of the latest release on DUT A. It is not a manifest role: its version comes from
 # the verified hil-baseline directory (conftest fixture fw_baseline) and it answers without encryption.
 BASELINE_ROLE = "baseline"
+# Manifest roles whose image has no native API: the state checks (conftest dut_state) confirm them with
+# Dut.confirm_without_api (UART0 Project line of the running boot, port 80 open, 6053 closed) instead of
+# the API build ID and the settle. Every other role keeps the API checks unchanged.
+NO_API_ROLES = frozenset({"webonly"})
 
 # HARN-03: every rig test names the image DUT A runs before and after it (marker `image`), except the
 # tests listed here. A new rig test cannot become exempt by omission: it needs an entry and a reason.
@@ -124,6 +132,7 @@ class Dut:
         self._ota_window = {}  # end_at/until_at (monotonic) per OTA log index; kept out of ota-dut-a.json
         self._upload_end_mark = None  # the end mark of the upload in progress, once it is set
         self._upload_old_uptime = None  # seconds the old image had answered on the API when the upload started
+        self.boot_mark = None  # the tap mark the running image's boot is looked for from (latest reset or OTA)
 
     def _mark(self, name):
         if self.tap is not None:
@@ -262,6 +271,7 @@ class Dut:
             cause = "en_reset"
         mark = self._next_mark("reset")
         self.last_reset_mark = mark
+        self.boot_mark = mark
         self._mark(mark)
         self._mark("reset_pressed")
         self._supervisor.press(contract.BUTTON[self.id]["reset"])
@@ -581,7 +591,9 @@ class Dut:
             self._mark(end_mark)
             self._upload_end_mark = end_mark
         self.budget.record("ota_reboot", orderly=True)  # the DUT reboots at once after the upload, orderly
-        return result, end_mark if reported_done else "ota_start_%s" % label
+        window_start = end_mark if reported_done else "ota_start_%s" % label
+        self.boot_mark = window_start
+        return result, window_start
 
     def ota(self, image, noise_psk, allow_plaintext=False, label=None, uart_banner=True):
         """OTA to `image` (encrypted unless allowed otherwise), confirmed by a ROM boot banner and the new build ID.
@@ -656,6 +668,23 @@ class Dut:
         line are on UART0 since the upload. Any rollback window of an earlier OTA is closed too: the
         running image is a different one now.
         """
+        self._ota_uart(image, noise_psk, rollback=False)
+
+    def ota_without_api(self, image, noise_psk):
+        """Encrypted OTA from an API image to an image without API (role in NO_API_ROLES), confirmed on UART0.
+
+        The same upload and the same UART0 proof as ota_dark (ROM boot banner and `Project ... version
+        <build id>` since the upload), but the rollback-window guard stays: the webonly image has ESPHome
+        OTA and therefore safe_mode, so it is pending verify until its own `Boot seems successful`, and an EN
+        reset before that would boot the previous image. reset() waits for that line on UART0 since this
+        OTA's end mark (wait_confirmed), exactly as after ota().
+        """
+        if image.role not in NO_API_ROLES:
+            raise RigError("ota_without_api is for the images without API (%s), not %s" % (", ".join(sorted(NO_API_ROLES)), image.role))
+        self._ota_uart(image, noise_psk, rollback=True)
+
+    def _ota_uart(self, image, noise_psk, rollback):
+        """ota_dark and ota_without_api: upload, then the Project line and the boot banner on UART0."""
         from . import recovery  # recovery imports this module for its constants
 
         role = image.role
@@ -679,7 +708,82 @@ class Dut:
         if not bootlog.has_boot_banner(self.tap.text(window_start), self.cfg.chip):
             self._record_ota(image, role, result.duration_s, boot_s, False, "no reboot seen", dark=True)
             raise FirmwareFailure("no reboot seen after OTA to %s" % role)
+        if rollback:
+            # Counted from the Project line, as ota() counts from the API answer: boot_is_good_after runs from boot.
+            self.unconfirmed_until = time.monotonic() + OTA_CONFIRM_WINDOW_S
+            self._ota_mark = "ota_end_%s" % role
+            self._confirm_via = "uart"
         self._mark("%s_up" % role)
         self._record_ota(image, role, result.duration_s, boot_s, True, "", dark=True)
         summary.record_timing("ota_%s" % role, result.duration_s)
         print("ota %s: ok transfer=%.1fs boot=%.1fs build_id=%s (no API, confirmed on UART0)" % (role, result.duration_s, boot_s, image.build_id))
+
+    def ota_password_refused(self, image, password):
+        """One password-auth OTA upload (ota.Ota.upload_with_password) that the running webonly image must refuse.
+
+        `image` is the webonly image itself, so an upload that is wrongly accepted puts back the same image.
+        `password` is a wrong one, or None for none at all; it reaches the worker in its environment only
+        and never appears in a message here. Returns the worker's output tail of the refusal (espota2's
+        reason, which never holds the password). A worker that cannot run, a missing or tampered file is a
+        RigError; an accepted upload is a FirmwareFailure, recorded as an orderly reboot, and the running
+        image's boot mark moves to the upload's start, so the state check sees the reboot as this one.
+        """
+        if image.role not in NO_API_ROLES:
+            raise RigError("a password OTA goes only to an image without API (%s), not %s" % (", ".join(sorted(NO_API_ROLES)), image.role))
+        if image.ota_path is None:
+            raise RigError("manifest image '%s' has no OTA file" % image.role)
+        try:
+            digest = hashlib.sha256(Path(image.ota_path).read_bytes()).hexdigest()
+        except OSError:
+            raise RigError("OTA file of the '%s' image cannot be read" % image.role) from None
+        if digest != image.ota_sha256:
+            raise RigError("OTA file of the '%s' image does not match its manifest sha256" % image.role)
+        if self._ota is None:
+            self._ota = Ota(self.cfg.host)
+        mark = self._next_mark("ota_password")
+        self._mark(mark)
+        self.ota_count += 1
+        result = self._ota.upload_with_password(image.ota_path, password, deadline_s=OTA_REFUSAL_S)
+        if result.ok:
+            self.budget.record("ota_reboot", orderly=True)
+            self.boot_mark = mark
+            raise FirmwareFailure("the %s image accepted an OTA upload with a %s password" % (image.role, "missing" if password is None else "wrong"))
+        if result.reason == "setup":
+            raise RigError("OTA worker could not run; last output:\n%s" % result.output_tail)
+        return result.output_tail
+
+    def confirm_without_api(self, build_id):
+        """The problems (sorted, empty when confirmed) of DUT A running the no-API image `build_id` right now.
+
+        The state check of a role in NO_API_ROLES, never weaker than the image allows: exactly one ROM boot
+        banner since the running image's boot mark (the latest reset or OTA: a second one is a reboot nobody
+        asked for), no safe-mode line, ESPHome's `Project ... version <build_id>` line after that banner,
+        port 80 accepting a connection and the API port refusing one (an API image is not this image), and
+        every supervisor USR switch OFF. RigError when the tap is gone or no boot mark exists: then nothing
+        can be confirmed. There is no settle of fans and buttons: they are only readable over the API.
+        """
+        from . import recovery  # recovery imports this module for its constants
+
+        if self.tap is None or self.tap.closed:
+            raise RigError("DUT %s: no serial tap, an image without API cannot be confirmed" % self.id)
+        if self.boot_mark is None or not self.tap.has_mark(self.boot_mark):
+            raise RigError("DUT %s: no boot mark, an image without API cannot be confirmed" % self.id)
+        problems = []
+        text = self.tap.text(self.boot_mark)
+        boots = bootlog.count_boot_banners(text, self.cfg.chip)
+        if boots != 1:
+            problems.append("%d ROM boot banners since %s, expected 1" % (boots, self.boot_mark))
+        found = bootlog.safe_mode_lines(text)
+        if found:
+            problems.append("safe mode: %s" % found[0])
+        if recovery.running_build_id(text, self.cfg.chip) != build_id:
+            problems.append("no 'Project ... version %s' line after the latest ROM boot banner" % build_id)
+        if not self._port_open(HTTP_PORT):
+            problems.append("port %d refuses" % HTTP_PORT)
+        if self._port_open(contract.API_PORT):
+            problems.append("API port %d answers (an image with API is running)" % contract.API_PORT)
+        for n in (1, 2, 3):
+            name = contract.SWITCH[self.id]["usr%d" % n]
+            if self._supervisor.switch_is_on(name) is not False:
+                problems.append("supervisor switch '%s' is not OFF" % name)
+        return sorted(problems)

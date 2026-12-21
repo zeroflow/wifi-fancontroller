@@ -351,6 +351,27 @@ def uart_recovery_s():
     return 2 * dut.PORT_PROBE_S + flash + supervisor.PRESS_S + dut.API_WAIT_S + dut.API_CONNECT_S + dut.BOOT_SETTLE_S
 
 
+def _web_only_module():
+    """tests/rig/test_50_web_only.py, loaded by path: its rows use the module's own wait constants."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("rig_test_50_web_only", HIL_ROOT / "tests" / "rig" / "test_50_web_only.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+WEB = _web_only_module()
+SWITCH_HOLD_S = 2 * supervisor.PRESS_S  # the ON and the OFF command around a BOOT hold
+
+
+def web_only_restore_s():
+    """test_50's last test: two flash attempts each with a bootloader press and settle, the reset press, the API
+    wait with its last probe (no D-14 settle window: the restore is not a boot-log gate)."""
+    flash = dut.FLASH_ATTEMPTS * (supervisor.PRESS_S + dut.BOOTLOADER_SETTLE_S + flasher.FLASH_ATTEMPT_S)
+    return flash + supervisor.PRESS_S + dut.API_WAIT_S + dut.API_CONNECT_S
+
+
 # 02-07: the before and after state checks of a test with an image marker (HARN-03) add one fixed
 # allowance: a settle (SETTLE_S) and one wait for the API to answer again (API_WAIT_S). It is a
 # fixed allowance, not the sum of every check at its deadline: a check that hits a deadline fails
@@ -397,6 +418,27 @@ BASE_S = {
     ),
     "test_broken_image_is_alive_but_dark": broken_dark_s() + ALLOWANCE_S,
     "test_uart_flash_recovers_the_dark_dut": uart_recovery_s() + ALLOWANCE_S,
+    # test_50 (Web Only): the OTA and its Project line, the Access line, port 80 up, one authenticated status and
+    # the two refused password OTAs.
+    "test_a_locked_after_update": (
+        ota.OTA_ATTEMPT_S + dut.OTA_BOOT_S + WEB.BOOT_LINE_S + WEB.HTTP_UP_S + WEB.HTTP_AUTH_S + 2 * dut.OTA_REFUSAL_S
+        + ALLOWANCE_S
+    ),
+    "test_c_claim_window_opens_web_ui_only": (
+        WEB.CLAIM_HOLD_S + SWITCH_HOLD_S + WEB.UART_S + WEB.HTTP_S + WEB.EVENTS_S + ALLOWANCE_S
+    ),
+    "test_d_password_set_in_window": (
+        2 * WEB.HTTP_S + 2 * WEB.UART_S + 2 * WEB.HTTP_AUTH_S + 6 * WEB.EVENTS_S + ALLOWANCE_S
+    ),
+    # The guarded EN reset waits for the webonly image's own mark first, then the boot and port 80.
+    "test_f_password_survives_en_reset": (
+        dut.CONFIRM_WAIT_S + dut.MARK_COMMIT_S + supervisor.PRESS_S + WEB.BOOT_LINE_S + WEB.HTTP_UP_S + WEB.HTTP_AUTH_S
+        + ALLOWANCE_S
+    ),
+    "test_h_long_hold_resets_to_locked": (
+        WEB.RESET_HOLD_S + SWITCH_HOLD_S + 2 * WEB.UART_S + WEB.HTTP_AUTH_S + WEB.HTTP_S + ALLOWANCE_S
+    ),
+    "test_z_commit_image_back_over_uart": web_only_restore_s() + ALLOWANCE_S,
 }
 
 
@@ -492,6 +534,12 @@ def test_every_row_of_a_test_with_an_image_marker_carries_the_state_check_allowa
         "test_en_reset_after_the_mark_keeps_the_image": 592,
         "test_broken_image_is_alive_but_dark": 486,
         "test_uart_flash_recovers_the_dark_dut": 505,
+        "test_a_locked_after_update": 570,
+        "test_c_claim_window_opens_web_ui_only": 158.5,
+        "test_d_password_set_in_window": 240,
+        "test_f_password_survives_en_reset": 292,
+        "test_h_long_hold_resets_to_locked": 195.5,
+        "test_z_commit_image_back_over_uart": 486,
     }
 
 

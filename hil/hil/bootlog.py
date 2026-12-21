@@ -105,6 +105,15 @@ def has_boot_banner(text, chip):
     return re.search(_banner_regex(NORMAL_BOOT, "boot", chip), strip_ansi(text)) is not None
 
 
+def after_last_boot_banner(text, chip):
+    """The ANSI-stripped text after the last ROM normal-boot banner of this chip, or None without a banner."""
+    clean = strip_ansi(text)
+    last = None
+    for last in re.finditer(_banner_regex(NORMAL_BOOT, "boot", chip), clean):
+        pass
+    return None if last is None else clean[last.end():]
+
+
 def count_boot_banners(text, chip):
     """How many ROM normal-boot banners of this chip `text` holds (download banners and cut lines do not count)."""
     return len(re.findall(_banner_regex(NORMAL_BOOT, "boot", chip), strip_ansi(text)))

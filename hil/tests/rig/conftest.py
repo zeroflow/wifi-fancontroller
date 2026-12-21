@@ -22,7 +22,7 @@ import pytest
 from aioesphomeapi import APIConnectionError
 
 from hil import RigError, baseline, caps, config, contract, manifest, rollback
-from hil.dut import API_WAIT_S, BASELINE_ROLE, STATE_EXEMPT, Dut, state_roles
+from hil.dut import API_WAIT_S, BASELINE_ROLE, NO_API_ROLES, STATE_EXEMPT, Dut, state_roles
 from hil.dutlink import DutLink
 from hil.flasher import Flasher
 from hil.serial_tap import SerialTap
@@ -310,6 +310,13 @@ def _answering_build_id(dut_a, noise_psk, problem):
         pytest.fail("%s: DUT %s does not answer on the API (%s)" % (problem, dut_a.id, type(exc).__name__))
 
 
+def _confirm_without_api(dut_a, build_id, problem):
+    """The state check of a role without API (dut.NO_API_ROLES): UART0 Project line, port 80 open, 6053 closed."""
+    problems = dut_a.confirm_without_api(build_id)
+    if problems:
+        pytest.fail("%s: %s" % (problem, "; ".join(problems)))
+
+
 def _clean_problems(dut_a, dut_link, build_id):
     """CLEAN on the running image: the DutLink session is the image's own, then the settle signals.
 
@@ -333,6 +340,11 @@ def dut_state(request, log_boundaries, crash_mark, watchdog_guard):
     The pseudo-role `baseline` (D-36) is the release from fw_baseline: its version is the expected build
     ID and it answers without encryption. Before every check the DutLink gets the key of the image that
     check expects (HARN-08: the release's runtime log reaches the API log too).
+
+    A role in dut.NO_API_ROLES (webonly) has no API to answer with: its check is Dut.confirm_without_api
+    (the running boot's `Project ... version <build ID>` line on UART0, one boot banner since its boot
+    mark, port 80 open, 6053 closed, the supervisor USR switches OFF). It gets no EN-reset retry: a
+    reset fixes nothing those signals show. Every API role keeps the checks below unchanged.
     """
     node = request.node
     marker = node.get_closest_marker("image")
@@ -353,7 +365,9 @@ def dut_state(request, log_boundaries, crash_mark, watchdog_guard):
             return request.getfixturevalue("fw_baseline").version, None
         return fw.image(role, cfg.rev).build_id, rig.dut_api_key
 
-    if before is not None:
+    if before in NO_API_ROLES:
+        _confirm_without_api(dut_a, expected(before)[0], "precondition: %s is not on a confirmed %s image" % (label, before))
+    elif before is not None:
         build_id, key = expected(before)
         link.use_key(key)
         seen = _answering_build_id(dut_a, key, "precondition")
@@ -365,7 +379,9 @@ def dut_state(request, log_boundaries, crash_mark, watchdog_guard):
 
     yield
 
-    if after is not None:
+    if after in NO_API_ROLES:
+        _confirm_without_api(dut_a, expected(after)[0], "%s did not end on a confirmed %s image" % (label, after))
+    elif after is not None:
         build_id, key = expected(after)
         link.use_key(key)
         seen = _answering_build_id(dut_a, key, "%s did not return to a clean %s state" % (label, after))

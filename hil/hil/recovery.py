@@ -20,6 +20,9 @@ DARK_WINDOW_S = 65
 DARK_POLL_S = 5
 OTA_STATE_LINE_S = 10
 REPORT = "recovery-dut-a.json"
+# The flash report of test_50's UART flash back to the commit image (Dut.flash_regions report_name), kept apart
+# from flash-dut-a.json so the run's own flash report is never overwritten.
+WEBONLY_RESTORE_FLASH_REPORT = "webonly-restore-flash-dut-a.json"
 
 # `HIL broken image OTA state: <state>` (rev3.2.broken.yaml, 03-05): esp_ota_img_states_t as text.
 OTA_STATE_RE = re.compile(r"HIL broken image OTA state: (valid|pending verify|new|invalid|aborted|undefined|unknown)")
@@ -28,6 +31,22 @@ OTA_STATE_RE = re.compile(r"HIL broken image OTA state: (valid|pending verify|ne
 def project_line_regex(build_id):
     """Regex of ESPHome's `Project <name> version <build id>` line (the image's name is not assumed)."""
     return r"Project \S+ version " + re.escape(build_id)
+
+
+# ESPHome 2026.11.3 core/application.cpp logs `Project <name> version <version>` once per boot in the config dump.
+PROJECT_LINE_RE = re.compile(r"Project \S+ version (\S+)")
+
+
+def running_build_id(text, chip):
+    """The version of the last `Project ... version` line after the last ROM boot banner in `text`, or None.
+
+    Only the running boot counts: a Project line from before the latest banner belongs to an earlier image.
+    """
+    after = bootlog.after_last_boot_banner(text, chip)
+    if after is None:
+        return None
+    found = PROJECT_LINE_RE.findall(after)
+    return found[-1] if found else None
 
 
 def ota_state_in(text):

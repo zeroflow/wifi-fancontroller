@@ -1,0 +1,59 @@
+# HIL web-only image for Rev 3.2 (ESP32-S2, arduino framework).
+#
+# The Web Only firmware as a customer would build it: the Rev 3.2 hardware package plus
+# modules/web_only.yaml, both as local includes from the working tree (never github://,
+# so the image is built from this commit and not from @main). It is NOT layered on the
+# commit wrapper: Web Only has no native API, no fallback hotspot and no captive portal,
+# and those would have to be removed again one by one. hil/tools/build_image.py refuses
+# a resolved config that still has api, captive_portal, improv_serial, wifi.ap or an
+# encrypted web_only_ota entry, and one without web_server or web_only_ota.
+#
+# Never a final image, never last-green and never a heal image (D-25): it travels as an
+# OTA file only, under its own manifest role, and has no factory file. The harness has no
+# API to read its build ID, so it confirms the image on UART0 (ESPHome's `Project ...
+# version 3.2+webonly.<hex>` line of the running boot) and by port 80 answering while
+# 6053 refuses (hil/hil/dut.py, Dut.confirm_without_api). tests/rig/test_50_web_only.py
+# flashes the commit image back over UART at its end.
+#
+# OTA: web_only.yaml defines `ota: - platform: esphome id: web_only_ota password: ""` and
+# sets the password at runtime (a random lock password, or the admin password once it is
+# set). Nothing here adds a password or encryption to it. ESPHome auto-loads safe_mode
+# with ota, so the image confirms itself with `Boot seems successful` like the commit
+# image and the harness keeps the rollback-window guard for it.
+#
+# The framework stays arduino: Rev 3.2 shipped with it, and Rev 1.0 through 3.3 keep the
+# framework they shipped with, permanently. The literal block below makes it explicit;
+# build_image.py checks the resolved value against hil/frameworks.toml (D-34).
+#
+# WiFi values are injected by build_image.py as esphome substitutions (-s name value),
+# like rev3.2.hil.yaml; there are deliberately no defaults, so a config that was not built
+# by the script fails closed. Never build this file by hand with real credentials into a
+# tracked path.
+
+substitutions:
+  hil_commit: "devbuild"
+
+packages:
+  hardware: !include ../hardware-rev-3.2.yaml
+  web_only: !include ../modules/web_only.yaml
+
+esphome:
+  # At most 24 characters, and not shared with any other target (its own build tree).
+  name: fancontroller-web-r3-2
+  friendly_name: fancontroller
+  project:
+    name: zeroflow.fancontroller-rev3-2
+    # Read back on UART0 from ESPHome's `Project <name> version <version>` boot line.
+    version: "3.2+webonly.${hil_commit}"
+
+esp32:
+  board: esp32-s2-saola-1
+  framework:
+    type: arduino
+
+logger:
+  hardware_uart: UART0
+
+wifi:
+  ssid: ${hil_wifi_ssid}
+  password: ${hil_wifi_password}
