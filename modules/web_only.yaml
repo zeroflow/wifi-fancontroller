@@ -331,10 +331,16 @@ script:
                                            : "secured with the admin password");
 
   # Once the radio is on, the hardware RNG delivers true random numbers.
-  # Renew the lock password made at boot. (wifi on_connect takes only one
-  # automation, and the hardware packages already use it.)
+  # Renew the lock password made at boot: after 10 s, when the WiFi component
+  # has had the radio on for scanning or the fallback AP, whether a connection
+  # comes up or not, and again on the first connection. (wifi on_connect takes
+  # only one automation, and the hardware packages already use it.)
   - id: web_only_renew_lock
     then:
+      - delay: 10s
+      - script.execute:
+          id: web_only_apply_auth
+          new_lock: true
       - wait_until:
           condition:
             wifi.connected:
