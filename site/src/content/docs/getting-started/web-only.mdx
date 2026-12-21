@@ -102,6 +102,8 @@ A Web Only board has no network log. Connect it over USB and read the log there,
 
 Flash the standard image from [First Setup](/getting-started/first-setup/#re-flash-firmware-optional) over USB, set the WiFi in the same dialog, and adopt the board in Home Assistant as described in [Home Assistant](/getting-started/home-assistant/). Both images use the same framework, so switching in either direction is safe.
 
+The admin password stays stored on the board when you switch to the Home Assistant image. If you later flash Web Only again, the board starts secured with that old password. To start fresh, hold BOOT for 10 seconds on the Web Only image before you switch, or after you come back.
+
 ## Related
 
 - [Web Only module](/reference/modules/web-only/): how it works, building your own Web Only configuration, grouping module entities

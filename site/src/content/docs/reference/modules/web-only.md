@@ -145,6 +145,7 @@ A module without an overlay still works; its entities appear in the default list
 - There is no delay or lockout after failed logins, neither for the web page nor for ESPHome OTA. Choose a long password that you use nowhere else.
 - The admin password is stored in the board's flash. Reading it out requires physical access over USB; it is never shown on the web page.
 - Physical access counts as ownership: whoever can press BOOT can claim or reset the board.
+- Switching to a firmware without this module leaves the admin password in flash. Flashing Web Only again later brings it back into force; hold BOOT 10 s to clear it.
 - Scripts that set the password must send a `POST` with a `Content-Length` header (`Content-Length: 0` is fine); browsers always do. Without it ESPHome answers 411 and writes the whole request URL, password included, to the USB log.
 
 ## Debugging
