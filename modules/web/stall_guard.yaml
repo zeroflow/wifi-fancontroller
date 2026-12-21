@@ -1,0 +1,98 @@
+# Web UI group overlay for modules/stall_guard.yaml
+#
+# Puts the top-level entities of the module into one named web UI group
+# (web_server v3). Include it next to the module and next to
+# modules/web_only.yaml, which provides web_server. HA builds do not need it
+# and must not include it.
+#
+# Usage:
+#   packages:
+#     stall_guard_web: github://zeroflow/wifi-fancontroller/modules/web/stall_guard.yaml@main
+#
+# Entities under a nested id cannot be moved by !extend and stay in the default
+# list of their kind. Written out without YAML anchors on purpose.
+#
+# The group name can be changed with vars: stall_guard_web_group: "My name"
+
+substitutions:
+  stall_guard_web_group: "Stall Guard"
+
+web_server:
+  sorting_groups:
+    - id: grp_stall_guard
+      name: "${stall_guard_web_group}"
+      sorting_weight: 300
+
+binary_sensor:
+  - id: !extend fan1_stall_sensor
+    web_server:
+      sorting_group_id: grp_stall_guard
+      sorting_weight: 10
+  - id: !extend fan2_stall_sensor
+    web_server:
+      sorting_group_id: grp_stall_guard
+      sorting_weight: 20
+  - id: !extend fan3_stall_sensor
+    web_server:
+      sorting_group_id: grp_stall_guard
+      sorting_weight: 30
+  - id: !extend fan4_stall_sensor
+    web_server:
+      sorting_group_id: grp_stall_guard
+      sorting_weight: 40
+
+text_sensor:
+  - id: !extend fan1_stall_message
+    web_server:
+      sorting_group_id: grp_stall_guard
+      sorting_weight: 50
+  - id: !extend fan2_stall_message
+    web_server:
+      sorting_group_id: grp_stall_guard
+      sorting_weight: 60
+  - id: !extend fan3_stall_message
+    web_server:
+      sorting_group_id: grp_stall_guard
+      sorting_weight: 70
+  - id: !extend fan4_stall_message
+    web_server:
+      sorting_group_id: grp_stall_guard
+      sorting_weight: 80
+
+button:
+  - id: !extend stall_guard_clear_button
+    web_server:
+      sorting_group_id: grp_stall_guard
+      sorting_weight: 90
+
+number:
+  - id: !extend stall_guard_min_rpm_number
+    web_server:
+      sorting_group_id: grp_stall_guard
+      sorting_weight: 100
+  - id: !extend stall_guard_step_pct_number
+    web_server:
+      sorting_group_id: grp_stall_guard
+      sorting_weight: 110
+  - id: !extend stall_guard_grace_ticks_number
+    web_server:
+      sorting_group_id: grp_stall_guard
+      sorting_weight: 120
+
+switch:
+  - id: !extend stall_guard_fan1_enabled
+    web_server:
+      sorting_group_id: grp_stall_guard
+      sorting_weight: 130
+  - id: !extend stall_guard_fan2_enabled
+    web_server:
+      sorting_group_id: grp_stall_guard
+      sorting_weight: 140
+  - id: !extend stall_guard_fan3_enabled
+    web_server:
+      sorting_group_id: grp_stall_guard
+      sorting_weight: 150
+  - id: !extend stall_guard_fan4_enabled
+    web_server:
+      sorting_group_id: grp_stall_guard
+      sorting_weight: 160
