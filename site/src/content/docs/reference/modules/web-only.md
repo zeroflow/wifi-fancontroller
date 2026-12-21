@@ -27,6 +27,8 @@ The ready-made Rev 3.3 image uses exactly this module. For the setup from a user
 
 Setting the password closes the claim window at once. A claim window that runs out without a password returns the board to its previous state. If power is lost right after the password was set, before it reached flash, the board comes back locked, never open.
 
+The **Access** sensor in the Status group shows the current state: `Locked`, `Claim window open` or `Secured`. A password input outside the claim window is ignored, and Access shows `Password input ignored: claim window closed` for 10 seconds.
+
 ## BOOT button
 
 Press BOOT while the board is running, never while plugging in: BOOT held at power-on starts the chip's flashing mode and the board looks dead until it is unplugged and plugged in again.
@@ -143,6 +145,7 @@ A module without an overlay still works; its entities appear in the default list
 - There is no delay or lockout after failed logins, neither for the web page nor for ESPHome OTA. Choose a long password that you use nowhere else.
 - The admin password is stored in the board's flash. Reading it out requires physical access over USB; it is never shown on the web page.
 - Physical access counts as ownership: whoever can press BOOT can claim or reset the board.
+- Scripts that set the password must send a `POST` with a `Content-Length` header (`Content-Length: 0` is fine); browsers always do. Without it ESPHome answers 411 and writes the whole request URL, password included, to the USB log.
 
 ## Debugging
 

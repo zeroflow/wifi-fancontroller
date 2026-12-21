@@ -52,7 +52,8 @@
 # type the new password (8 to 64 characters) into "Admin password" in the
 # Status group. The claim window closes and the browser asks for a login. The
 # field always reads empty; the password is never shown again. Outside the
-# claim window the field ignores any input. The value is written to flash
+# claim window the field ignores any input, and "Access" in the Status group
+# shows "Password input ignored: claim window closed" for 10 s. The value is written to flash
 # right away. If power is lost before that write finished, the board comes
 # back locked, never open; hold BOOT 3 s and set it again.
 #
@@ -66,6 +67,10 @@
 # Not covered: there is no delay or lockout after failed logins, neither for
 # the web UI nor for ESPHome OTA. The password is sent in plain text once,
 # when it is set in the claim window; every login after that uses Digest.
+# Scripted clients: send the new password as a POST with a Content-Length
+# header (Content-Length: 0 is fine). Browsers always do. Without the header
+# ESPHome answers 411 and logs the whole request URL, password included, on
+# the USB log.
 #
 # Debugging: without api: and with log: false there is no network log. Connect
 # USB and run "esphome logs <config> --device /dev/ttyACM0" (or use the
@@ -211,6 +216,20 @@ text:
             - logger.log:
                 level: WARN
                 format: "Admin password input ignored: the claim window is closed"
+            - script.execute: web_only_access_ignored
+
+# Shows the access state in the Status group, so a rejected password input
+# is visible in the browser and not only on the USB log.
+text_sensor:
+  - platform: template
+    id: web_only_access
+    name: "Access"
+    icon: "mdi:shield-lock-outline"
+    entity_category: diagnostic
+    update_interval: never
+    web_server:
+      sorting_group_id: grp_status
+      sorting_weight: 5
 
 binary_sensor:
   - id: !extend btn_boot
@@ -336,6 +355,20 @@ script:
                    id(web_only_claim_open) ? "claim window open"
                    : stored.empty()        ? "locked, no admin password set"
                                            : "secured with the admin password");
+          id(web_only_access).publish_state(id(web_only_claim_open) ? "Claim window open"
+                                            : stored.empty()        ? "Locked"
+                                                                    : "Secured");
+
+  # A password input outside the claim window: show it on the Access sensor
+  # for 10 s, then the access state again.
+  - id: web_only_access_ignored
+    mode: restart
+    then:
+      - lambda: 'id(web_only_access).publish_state("Password input ignored: claim window closed");'
+      - delay: 10s
+      - script.execute:
+          id: web_only_apply_auth
+          new_lock: false
 
   # Once the radio is on, the hardware RNG delivers true random numbers.
   # Renew the lock password made at boot: after 10 s, when the WiFi component
