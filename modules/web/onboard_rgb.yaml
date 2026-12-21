@@ -1,0 +1,35 @@
+# Web UI group overlay for modules/onboard_rgb.yaml
+#
+# Puts the top-level entities of the module into one named web UI group
+# (web_server v3). Include it next to the module and next to
+# modules/web_only.yaml, which provides web_server. HA builds do not need it
+# and must not include it.
+#
+# Usage:
+#   packages:
+#     onboard_rgb_web: github://zeroflow/wifi-fancontroller/modules/web/onboard_rgb.yaml@main
+#
+# Written out without YAML anchors on purpose.
+#
+# The group name can be changed with vars: onboard_rgb_web_group: "My name"
+
+substitutions:
+  onboard_rgb_web_group: "Onboard RGB"
+
+web_server:
+  sorting_groups:
+    - id: grp_onboard_rgb
+      name: "${onboard_rgb_web_group}"
+      sorting_weight: 300
+
+select:
+  - id: !extend onboard_rgb_mode
+    web_server:
+      sorting_group_id: grp_onboard_rgb
+      sorting_weight: 10
+
+number:
+  - id: !extend onboard_rgb_full_rpm
+    web_server:
+      sorting_group_id: grp_onboard_rgb
+      sorting_weight: 20
