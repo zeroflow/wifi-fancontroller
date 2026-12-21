@@ -8,8 +8,9 @@
 # BOOT for 3 s and sets the admin password in the web UI. See
 # /getting-started/web-only/ on the product site.
 #
-# Included controls: the temperature curve (modules/temperature_curve.yaml)
-# and the onboard RGB mode (modules/onboard_rgb.yaml), each with its web UI
+# Included controls: the temperature curve (modules/temperature_curve.yaml),
+# the onboard RGB mode (modules/onboard_rgb.yaml) and the USR buttons with
+# auto/manual mode (modules/usr_buttons_mode.yaml), each with its web UI
 # group. The external NeoPixel port is left out on purpose; the Home
 # Assistant image keeps it.
 #
@@ -33,6 +34,16 @@ packages:
           temp_low: "std::min({id(curve_temp1).state, id(curve_temp2).state, id(curve_temp3).state, id(curve_temp4).state, id(curve_temp5).state})"
           temp_high: "std::max({id(curve_temp1).state, id(curve_temp2).state, id(curve_temp3).state, id(curve_temp4).state, id(curve_temp5).state})"
   onboard_rgb_web: github://zeroflow/wifi-fancontroller/modules/web/onboard_rgb.yaml@main
+  # USR buttons: USR2 selects a fan, USR2 held toggles it between automatic
+  # and manual, USR1 and USR3 make it faster and slower.
+  usr_buttons_mode:
+    url: https://github.com/zeroflow/wifi-fancontroller
+    ref: main
+    files:
+      - path: modules/usr_buttons_mode.yaml
+        vars:
+          friendly_name: "Fancontroller"
+  usr_buttons_mode_web: github://zeroflow/wifi-fancontroller/modules/web/usr_buttons_mode.yaml@main
 
 esphome:
   name: fancontroller-r3-3-web
@@ -86,3 +97,13 @@ wifi:
 # whenever the board has to move to another WiFi.
 # Note: ESP32-S2 does not support Bluetooth LE provisioning (improv_ble)
 improv_serial:
+
+# The raw USR button states mean nothing in the web UI; usr_buttons_mode
+# reads them, the page does not show them.
+binary_sensor:
+  - id: !extend btn_usr1
+    internal: true
+  - id: !extend btn_usr2
+    internal: true
+  - id: !extend btn_usr3
+    internal: true

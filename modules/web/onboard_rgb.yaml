@@ -29,6 +29,10 @@ select:
       sorting_weight: 10
 
 number:
+  - id: !extend onboard_rgb_brightness
+    web_server:
+      sorting_group_id: grp_onboard_rgb
+      sorting_weight: 15
   - id: !extend onboard_rgb_full_rpm
     web_server:
       sorting_group_id: grp_onboard_rgb

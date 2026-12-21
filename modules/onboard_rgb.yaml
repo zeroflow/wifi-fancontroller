@@ -6,8 +6,10 @@
 #                blue at temp_low, through green and yellow, red at temp_high
 #   RPM          each LED from the RPM of its own fan: red when stopped,
 #                through yellow, green at "RGB Full RPM" and above
-# The choice and the "RGB Full RPM" value are stored and survive reboots and
-# updates. A fresh board starts in RPM mode with 2500 RPM as 100 %.
+# "RGB Brightness" (0 to 100 %) dims the LEDs in Temperature and RPM mode.
+# The choice, "RGB Full RPM" and "RGB Brightness" are stored and survive
+# reboots and updates. A fresh board starts in RPM mode with 2500 RPM as
+# 100 % and 50 % brightness.
 #
 # Do not combine with rpm_status_leds: both write the same LEDs.
 # The board status LED is never touched. While usr_buttons or usr_buttons_mode
@@ -28,7 +30,7 @@
 #
 # Configuration Variables:
 #   - full_rpm:              Initial value of "RGB Full RPM" (default: 2500)
-#   - brightness:            LED brightness 0.0-1.0 (default: 0.5)
+#   - brightness:            Initial "RGB Brightness" in % (default: 50)
 #   - update_interval:       LED update frequency (default: 1s)
 #   - temperature_sensor_id: Sensor for Temperature mode
 #                            (default: fancontroller_temperature)
@@ -44,7 +46,7 @@
 
 substitutions:
   full_rpm: "2500"
-  brightness: "0.5"
+  brightness: "50"
   update_interval: "1s"
   temperature_sensor_id: fancontroller_temperature
   temp_low: "20.0f"
@@ -108,6 +110,20 @@ number:
     unit_of_measurement: "RPM"
     mode: box
 
+  - platform: template
+    name: "RGB Brightness"
+    id: onboard_rgb_brightness
+    icon: mdi:brightness-6
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_value: ${brightness}
+    min_value: 0
+    max_value: 100
+    step: 5
+    unit_of_measurement: "%"
+    mode: slider
+
 interval:
   - id: onboard_rgb_interval
     interval: ${update_interval}
@@ -151,10 +167,20 @@ interval:
                   g = (hue < 60.0f) ? hue / 60.0f : 1.0f;
                   b = 0.0f;
                 }
+                float bri = id(onboard_rgb_brightness).state;
+                if (isnan(bri)) bri = ${brightness};
+                bri = bri / 100.0f;
+                if (bri <= 0.0f) {
+                  // 0 %: dark, the mode stays
+                  auto off = id(fan1_led).turn_off();
+                  off.set_transition_length(0);
+                  off.perform();
+                  return;
+                }
                 auto led = id(fan1_led).turn_on();
                 led.set_transition_length(0);
                 led.set_rgb(r, g, b);
-                led.set_brightness(${brightness});
+                led.set_brightness(bri);
                 led.set_effect("none");
                 led.perform();
       # Fan 2 LED
@@ -196,10 +222,20 @@ interval:
                   g = (hue < 60.0f) ? hue / 60.0f : 1.0f;
                   b = 0.0f;
                 }
+                float bri = id(onboard_rgb_brightness).state;
+                if (isnan(bri)) bri = ${brightness};
+                bri = bri / 100.0f;
+                if (bri <= 0.0f) {
+                  // 0 %: dark, the mode stays
+                  auto off = id(fan2_led).turn_off();
+                  off.set_transition_length(0);
+                  off.perform();
+                  return;
+                }
                 auto led = id(fan2_led).turn_on();
                 led.set_transition_length(0);
                 led.set_rgb(r, g, b);
-                led.set_brightness(${brightness});
+                led.set_brightness(bri);
                 led.set_effect("none");
                 led.perform();
       # Fan 3 LED
@@ -241,10 +277,20 @@ interval:
                   g = (hue < 60.0f) ? hue / 60.0f : 1.0f;
                   b = 0.0f;
                 }
+                float bri = id(onboard_rgb_brightness).state;
+                if (isnan(bri)) bri = ${brightness};
+                bri = bri / 100.0f;
+                if (bri <= 0.0f) {
+                  // 0 %: dark, the mode stays
+                  auto off = id(fan3_led).turn_off();
+                  off.set_transition_length(0);
+                  off.perform();
+                  return;
+                }
                 auto led = id(fan3_led).turn_on();
                 led.set_transition_length(0);
                 led.set_rgb(r, g, b);
-                led.set_brightness(${brightness});
+                led.set_brightness(bri);
                 led.set_effect("none");
                 led.perform();
       # Fan 4 LED
@@ -286,9 +332,19 @@ interval:
                   g = (hue < 60.0f) ? hue / 60.0f : 1.0f;
                   b = 0.0f;
                 }
+                float bri = id(onboard_rgb_brightness).state;
+                if (isnan(bri)) bri = ${brightness};
+                bri = bri / 100.0f;
+                if (bri <= 0.0f) {
+                  // 0 %: dark, the mode stays
+                  auto off = id(fan4_led).turn_off();
+                  off.set_transition_length(0);
+                  off.perform();
+                  return;
+                }
                 auto led = id(fan4_led).turn_on();
                 led.set_transition_length(0);
                 led.set_rgb(r, g, b);
-                led.set_brightness(${brightness});
+                led.set_brightness(bri);
                 led.set_effect("none");
                 led.perform();

@@ -19,7 +19,7 @@ The Onboard RGB module lets you pick at runtime what the four per-fan RGB LEDs s
 | **Temperature** | All four LEDs in the same colour, from the control temperature: blue at the low end of the range, through green and yellow, red at the high end. |
 | **RPM** | Each LED shows the RPM of its own fan: red when stopped, through yellow, green at "RGB Full RPM" and above. Same colours as [RPM Status LEDs](/reference/modules/rpm-status-leds/). |
 
-The selected mode and the full RPM value are stored on the board and survive reboots and firmware updates. A fresh board starts in RPM mode with 2500 RPM as full green.
+The selected mode, the full RPM value and the brightness are stored on the board and survive reboots and firmware updates. A fresh board starts in RPM mode with 2500 RPM as full green and 50 % brightness.
 
 Do not combine this module with [RPM Status LEDs](/reference/modules/rpm-status-leds/): both write to the same LEDs. The board status LED is never touched. While [USR Buttons](/reference/modules/usr-buttons/) or [USR Buttons Mode](/reference/modules/usr-buttons-mode/) use the fan LEDs for their own feedback, this module waits until they release them.
 
@@ -28,6 +28,7 @@ Do not combine this module with [RPM Status LEDs](/reference/modules/rpm-status-
 | Entity | Type | Description |
 |--------|------|-------------|
 | Onboard RGB | select | Off, Temperature or RPM |
+| RGB Brightness | number (0 to 100 %, step 5) | LED brightness in Temperature and RPM mode. 0 % keeps the LEDs dark without changing the mode |
 | RGB Full RPM | number (300 to 10000, step 100) | The RPM that counts as 100 % (full green) in RPM mode |
 
 ## Configuration
@@ -35,7 +36,7 @@ Do not combine this module with [RPM Status LEDs](/reference/modules/rpm-status-
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `full_rpm` | `"2500"` | Initial value of "RGB Full RPM" |
-| `brightness` | `"0.5"` | LED brightness 0.0 to 1.0 |
+| `brightness` | `"50"` | Initial value of "RGB Brightness" in % |
 | `update_interval` | `"1s"` | LED update frequency |
 | `temperature_sensor_id` | `fancontroller_temperature` | Sensor used in Temperature mode |
 | `temp_low` | `"20.0f"` | Blue end of the temperature range, as a C++ float expression |
@@ -80,7 +81,7 @@ If all curve points are equal, the LEDs show green.
 
 ### Web UI group
 
-In a Web Only build, add the overlay to put both entities into a group "Onboard RGB" (weight 300):
+In a Web Only build, add the overlay to put the three entities into a group "Onboard RGB" (weight 300):
 
 ```yaml
 packages:
@@ -90,5 +91,5 @@ packages:
 ## Tuning Tips
 
 1. **Set "RGB Full RPM" to your fans' real top speed.** Run the fans at 100 % and read the RPM sensor. If the LEDs are always green, the value is too low.
-2. **Dim the LEDs** with `brightness: "0.1"` to `"0.2"` in a dark room.
+2. **Dim the LEDs** with "RGB Brightness" at 10 to 20 % in a dark room.
 3. **Leave unused channels dark** with `fan3_led_enabled: "false"` and so on.

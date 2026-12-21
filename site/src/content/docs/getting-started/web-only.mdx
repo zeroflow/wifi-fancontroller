@@ -77,12 +77,24 @@ After logging in you find these groups:
 | Fans | The four fans: on, off and speed |
 | Sensors | The RPM of each fan |
 | Temperature Curve | Five curve points (temperature and fan speed), the Silent, Balanced, Aggressive and Server presets, the current curve output and one "Auto Control Fan" switch per fan |
-| Onboard RGB | What the fan LEDs show: Off, Temperature or RPM, and "RGB Full RPM" |
-| Status | Access state, admin password, firmware update and the USR buttons |
+| Onboard RGB | What the fan LEDs show (Off, Temperature or RPM), their brightness and "RGB Full RPM" |
+| USR Buttons with Auto/Manual Mode | One "Manual Override" switch per fan and "Clear Fan Overrides" |
+| Status | Access state, admin password and firmware update |
 
 **Temperature curve.** The curve controls all four fans from the onboard temperature sensor right after flashing. To set a fan by hand, switch its "Auto Control Fan" off first, otherwise the curve overrides your setting at the next update. See [Temperature Curve](/reference/modules/temperature-curve/) for how the points work.
 
 **Onboard RGB.** In RPM mode (the default) each fan LED goes from red (stopped) to green at the RPM set in "RGB Full RPM". Set that to your fans' top speed. In Temperature mode all four LEDs go from blue at the lowest curve point to red at the highest. Off leaves the LEDs to you. See [Onboard RGB](/reference/modules/onboard-rgb/).
+
+**Buttons on the board.** USR1 to USR3 control the fans without the web page:
+
+| Button | Action |
+|--------|--------|
+| USR2 | Select a fan. Each press moves on to the next fan; its LED shows the selection (magenta: manual, blue: automatic) |
+| USR2, hold about 1 s | Switch the selected fan between the temperature curve and manual control |
+| USR1 | Selected fan 10 % faster, and it switches to manual control |
+| USR3 | Selected fan 10 % slower (off at 0 %), and it switches to manual control |
+
+A fan in manual control keeps its speed until you switch it back, with the button or with its "Manual Override" switch on the web page. "Clear Fan Overrides" puts all four back under the curve. After 30 seconds without a press the selection ends and the LEDs show the Onboard RGB colours again. See [USR Buttons with Auto/Manual Mode](/reference/modules/usr-buttons-mode/).
 
 The Web Only image has no entity for an external LED strip on the NeoPixel port. The Home Assistant image keeps it.
 

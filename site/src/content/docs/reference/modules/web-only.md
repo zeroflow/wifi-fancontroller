@@ -15,7 +15,7 @@ sidebar:
 - ESPHome OTA behind the same admin password
 - three web UI groups for the hardware entities: Fans, Sensors and Status
 
-The ready-made Rev 3.3 image uses exactly this module and adds [Temperature Curve](/reference/modules/temperature-curve/) and [Onboard RGB](/reference/modules/onboard-rgb/) with their overlays. It leaves out the external NeoPixel port. For the setup from a user's point of view (flashing, WiFi, claiming, resetting), see [Web Only](/getting-started/web-only/). This page covers how the module works and how to build your own Web Only configuration, for example for Rev 1.0 to 3.2.
+The ready-made Rev 3.3 image uses exactly this module and adds [Temperature Curve](/reference/modules/temperature-curve/), [Onboard RGB](/reference/modules/onboard-rgb/) and [USR Buttons with Auto/Manual Mode](/reference/modules/usr-buttons-mode/) with their overlays. It leaves out the external NeoPixel port and hides the raw USR button states. For the setup from a user's point of view (flashing, WiFi, claiming, resetting), see [Web Only](/getting-started/web-only/). This page covers how the module works and how to build your own Web Only configuration, for example for Rev 1.0 to 3.2.
 
 ## Access states
 
@@ -92,7 +92,7 @@ wifi:
 
 Keep the framework your board shipped with: `esp-idf` on Rev 1.0, `arduino` on Rev 2.0 to 3.3. Switching it can brick the board.
 
-**Building on the ready-made image.** `fancontroller-rev3.3-esp32s2.web.yaml` already contains `temperature_curve` and `onboard_rgb`. If you include it as a package, do not add those modules again, the duplicate ids stop the build. To swap the curve for another temperature module, start from `modules/web_only.yaml` as above instead.
+**Building on the ready-made image.** `fancontroller-rev3.3-esp32s2.web.yaml` already contains `temperature_curve`, `onboard_rgb` and `usr_buttons_mode`. If you include it as a package, do not add those modules again, the duplicate ids stop the build. To swap the curve for another temperature module, start from `modules/web_only.yaml` as above instead.
 
 **WiFi without a hotspot.** The ready-made images leave out `wifi: ap:` and `captive_portal:`. An open fallback hotspot with a captive portal lets anyone in radio range change the WiFi credentials without a login. For the same protection in your own configuration, leave them out too and add `improv_serial:` if you want to set WiFi over USB.
 
