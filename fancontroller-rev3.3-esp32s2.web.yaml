@@ -1,0 +1,95 @@
+# WiFi Fan Controller - Revision 3.3 (ESP32-S2) - Web Only
+# Base configuration for the Web Only firmware: no Home Assistant API, the
+# built-in web UI is the only way to operate the board.
+#
+# modules/web_only.yaml adds web_server v3 (local, without log panel), the
+# Digest login, the claim gesture on the BOOT button and ESPHome OTA behind the
+# admin password. After flashing, the board is locked until its owner holds
+# BOOT for 3 s and sets the admin password in the web UI. See
+# /getting-started/web-only/ on the product site.
+#
+# The framework stays arduino, exactly as in the Home Assistant image of this
+# revision. Never change it: switching the framework can brick the board.
+
+packages:
+  hardware: github://zeroflow/wifi-fancontroller/hardware-rev-3.3.yaml@main
+  web_only: github://zeroflow/wifi-fancontroller/modules/web_only.yaml@main
+
+esphome:
+  name: fancontroller-r3-3-web
+  friendly_name: fancontroller
+  name_add_mac_suffix: true
+  min_version: 2026.8.0
+  project:
+    name: zeroflow.fancontroller-rev3-3-web
+    # Release version, CalVer YEAR.MONTH.PATCH, not the hardware revision.
+    # It must equal the release tag without the leading "v":
+    # publish-firmware.yml checks that before it builds.
+    version: "2026.11.0"
+
+esp32:
+  board: esp32-s2-saola-1
+  framework:
+    type: arduino
+
+# USB log only. There is no network log in a Web Only build.
+logger:
+  id: logger_component
+
+# No api: on purpose. ESPHome OTA comes from modules/web_only.yaml.
+
+# Required by ota.http_request and update.http_request
+http_request:
+
+ota:
+  - platform: http_request
+    id: ota_http_request
+
+# Firmware update check. The Web Only manifest only ever offers Web Only
+# images of this revision, never the Home Assistant image.
+update:
+  - platform: http_request
+    id: firmware_update
+    name: "Firmware Update"
+    source: https://fancontroller.arthofer.dev/firmware/fancontroller-r3-3-web.manifest.json
+    web_server:
+      sorting_group_id: grp_status
+      sorting_weight: 100
+
+wifi:
+  id: wifi_component
+  # Fallback hotspot for the WiFi setup. It is unencrypted, so it is only
+  # meant for the setup.
+  ap:
+
+captive_portal:
+  id: captive_portal_component
+
+# Optional: NeoPixel LED strip support
+light:
+  - platform: esp32_rmt_led_strip
+    channel_colors: GRB
+    chipset: WS2812
+    pin: GPIO42
+    num_leds: 5 # default, increase if needed
+    id: neopixel_light
+    # One 64-symbol RMT block, refilled during transmit. The default of 192
+    # takes three of the four S2 blocks, so a second strip finds no free TX
+    # channel. Two strips at 64 leave two blocks free.
+    rmt_symbols: 64
+    name: "NeoPixel Light"
+    web_server:
+      sorting_group_id: grp_status
+      sorting_weight: 90
+    effects:
+      - pulse:
+      - random:
+      - strobe:
+      - flicker:
+      - addressable_rainbow:
+      - addressable_color_wipe:
+      - addressable_scan:
+      - addressable_twinkle:
+      - addressable_random_twinkle:
+      - addressable_fireworks:
+      - addressable_flicker:
