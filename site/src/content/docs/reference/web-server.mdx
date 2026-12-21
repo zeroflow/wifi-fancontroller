@@ -18,7 +18,7 @@ The firmware ships secure-by-default. The built-in web server is left out for tw
 
 You don't need the web server for normal use. Home Assistant talks to the board over the encrypted ESPHome native API, which is fully independent of port 80. All fan control, sensors, and automations work whether or not the web interface is enabled.
 
-The one exception is running the board fully standalone, without Home Assistant at all. There, the web server is the control surface rather than a redundant one. See [Standalone Usage](/reference/standalone/) for that case.
+The one exception is running the board fully standalone, without Home Assistant at all. There, the web server is the control surface rather than a redundant one. See [Standalone Usage](/reference/standalone/) for that case, and [Web Only](/getting-started/web-only/) for a ready-made Rev 3.3 image that is locked until you claim it with the BOOT button, so no password has to be built into the firmware.
 
 <Aside type="note" title="dashboard_import does not enable it">
 `dashboard_import` (with or without `import_full_config: true`) only tells the ESPHome Dashboard which package to base a new configuration on. It does not start a web server. To get the web interface back you have to add the `web_server` component to your configuration and re-flash or OTA the board, as shown below.
@@ -64,7 +64,8 @@ The most useful `web_server` options for this board. See the [ESPHome web_server
 | Option | Default | Description |
 |--------|---------|-------------|
 | `port` | `80` | TCP port the interface listens on. Use `80` for the standard `http://<board-ip>`. |
-| `auth` | none | `username` / `password` block that gates access. Strongly recommended -- always set it. |
+| `auth` | none | `username` / `password` block that gates access. Strongly recommended, always set it. Add `type: digest` so the password does not cross the network in readable form; `basic` is the default up to ESPHome 2026.12, `digest` from 2027.1. |
+| `log` | `true` | Shows the log panel and streams the log to the browser. `log: false` removes both; the USB log stays. The [Web Only](/reference/modules/web-only/) module sets it to `false`. |
 | `version` | `2` | Web UI version. `3` is the newest and adds entity grouping (`sorting_groups`); `2` is the well-tested default. |
 | `include_internal` | `false` | When `true`, also shows entities marked `internal` (for example the per-fan RGB LEDs on Rev 3.x). |
 | `local` | `false` | Serve the UI's JS/CSS from the board instead of a CDN, so it works without internet access. Uses more flash. |
@@ -76,6 +77,6 @@ The web server takes up a lot of RAM. If the board becomes unstable after enabli
 
 ## Related
 
-- [ESPHome web_server component](https://esphome.io/components/web_server/) -- full option reference
-- [Home Assistant Integration](/getting-started/home-assistant/) -- the primary, encrypted control path (no web server needed)
-- [Troubleshooting](/getting-started/troubleshooting/) -- other common issues
+- [ESPHome web_server component](https://esphome.io/components/web_server/): full option reference
+- [Home Assistant Integration](/getting-started/home-assistant/): the primary, encrypted control path (no web server needed)
+- [Troubleshooting](/getting-started/troubleshooting/): other common issues

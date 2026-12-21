@@ -201,6 +201,24 @@ binary_sensor:
     web_server:
       sorting_group_id: grp_temp_curve
       sorting_weight: 900
+
+button:
+  - id: !extend curve_preset_silent
+    web_server:
+      sorting_group_id: grp_temp_curve
+      sorting_weight: 160
+  - id: !extend curve_preset_balanced
+    web_server:
+      sorting_group_id: grp_temp_curve
+      sorting_weight: 170
+  - id: !extend curve_preset_aggressive
+    web_server:
+      sorting_group_id: grp_temp_curve
+      sorting_weight: 180
+  - id: !extend curve_preset_server
+    web_server:
+      sorting_group_id: grp_temp_curve
+      sorting_weight: 190
 ```
 
 ## YAML Examples

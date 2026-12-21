@@ -56,9 +56,16 @@
 # right away. If power is lost before that write finished, the board comes
 # back locked, never open; hold BOOT 3 s and set it again.
 #
-# Fallback AP: while the board cannot reach your WiFi it opens the usual
-# fallback access point, which is unencrypted. It is meant for the WiFi setup
-# only.
+# WiFi: this module sets no wifi: options. The Web Only images have no
+# fallback access point and no captive portal, because an open hotspot would
+# let anyone in radio range change the WiFi credentials without a login. They
+# take WiFi credentials over USB only (Improv, via the flash button on the
+# product site). Your own config decides for itself; leave out ap: and
+# captive_portal: for the same protection.
+#
+# Not covered: there is no delay or lockout after failed logins, neither for
+# the web UI nor for ESPHome OTA. The password is sent in plain text once,
+# when it is set in the claim window; every login after that uses Digest.
 #
 # Debugging: without api: and with log: false there is no network log. Connect
 # USB and run "esphome logs <config> --device /dev/ttyACM0" (or use the
@@ -88,11 +95,11 @@
 #       files:
 #         - path: modules/web_only.yaml
 #           vars:
-#             claim_window: "10min"
+#             claim_window: "5min"
 # Local use (no github:// required): see /reference/standalone/
 #
 substitutions:
-  claim_window: "10min"
+  claim_window: "5min"
 
 esphome:
   on_boot:

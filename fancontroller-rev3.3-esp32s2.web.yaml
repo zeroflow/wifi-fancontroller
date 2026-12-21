@@ -56,14 +56,17 @@ update:
       sorting_group_id: grp_status
       sorting_weight: 100
 
+# No fallback hotspot and no captive portal on purpose: an open hotspot would
+# let anyone in radio range change the WiFi credentials without a login.
+# WiFi credentials come over USB only, through Improv Serial below.
 wifi:
   id: wifi_component
-  # Fallback hotspot for the WiFi setup. It is unencrypted, so it is only
-  # meant for the setup.
-  ap:
 
-captive_portal:
-  id: captive_portal_component
+# The only way to set the WiFi credentials: the flash button on the product
+# site (or ESPHome Web) sends them over USB right after flashing, and again
+# whenever the board has to move to another WiFi.
+# Note: ESP32-S2 does not support Bluetooth LE provisioning (improv_ble)
+improv_serial:
 
 # Optional: NeoPixel LED strip support
 light:

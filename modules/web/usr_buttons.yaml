@@ -21,7 +21,7 @@ web_server:
   sorting_groups:
     - id: grp_usr_buttons
       name: "${usr_buttons_web_group}"
-      sorting_weight: 500
+      sorting_weight: 400
 
 button:
   - id: !extend usr_clear_overrides

@@ -21,52 +21,52 @@ web_server:
   sorting_groups:
     - id: grp_fallback_mode
       name: "${fallback_mode_web_group}"
-      sorting_weight: 400
-
-button:
-  - id: !extend fallback_pet_button
-    web_server:
-      sorting_group_id: grp_fallback_mode
-      sorting_weight: 10
-  - id: !extend fallback_reset_button
-    web_server:
-      sorting_group_id: grp_fallback_mode
-      sorting_weight: 20
+      sorting_weight: 210
 
 binary_sensor:
   - id: !extend fallback_active_sensor
     web_server:
       sorting_group_id: grp_fallback_mode
-      sorting_weight: 30
+      sorting_weight: 10
   - id: !extend fallback_triggered_sensor
     web_server:
       sorting_group_id: grp_fallback_mode
-      sorting_weight: 40
+      sorting_weight: 900
   - id: !extend fallback_margin_low_sensor
     web_server:
       sorting_group_id: grp_fallback_mode
-      sorting_weight: 50
+      sorting_weight: 910
 
 text_sensor:
   - id: !extend fallback_state_text
     web_server:
       sorting_group_id: grp_fallback_mode
-      sorting_weight: 60
+      sorting_weight: 920
 
 sensor:
   - id: !extend fallback_margin
     web_server:
       sorting_group_id: grp_fallback_mode
-      sorting_weight: 70
+      sorting_weight: 930
   - id: !extend fallback_margin_min
     web_server:
       sorting_group_id: grp_fallback_mode
-      sorting_weight: 80
+      sorting_weight: 940
   - id: !extend fallback_margin_events
     web_server:
       sorting_group_id: grp_fallback_mode
-      sorting_weight: 90
+      sorting_weight: 950
   - id: !extend fallback_events
     web_server:
       sorting_group_id: grp_fallback_mode
-      sorting_weight: 100
+      sorting_weight: 960
+
+button:
+  - id: !extend fallback_pet_button
+    web_server:
+      sorting_group_id: grp_fallback_mode
+      sorting_weight: 970
+  - id: !extend fallback_reset_button
+    web_server:
+      sorting_group_id: grp_fallback_mode
+      sorting_weight: 980
