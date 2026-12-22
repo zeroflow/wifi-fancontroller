@@ -128,6 +128,16 @@ def _access_state(host, password=None):
 CURVE_IDS = ["number/Curve Temperature %d" % i for i in range(1, 6)] + ["number/Curve Speed %d" % i for i in range(1, 6)]
 CURVE_SET_ID = "number/Curve Temperature 3"
 CURVE_EVENT_S = 20  # the initial state dump of every entity, then the event of one set
+CURVE_SET_PATH = "/number/Curve%20Temperature%203"
+
+
+def _json_field(body, field):
+    """One field of a JSON object body, or the start of the body when it is not one."""
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return body[:80]
+    return data.get(field) if isinstance(data, dict) else body[:80]
 
 
 def _get(host, password, path):
@@ -260,12 +270,36 @@ def test_e2_curve_value_set_over_rest_arrives_as_event(dut_a, admin_password):
         new = 33.5 if old != 33.5 else 34.0
         path = "/number/Curve%%20Temperature%%203/set?value=%s" % new
         assert _status(host, admin_password, path, method="POST") == 200
-        arrived = None
+        # Read the set back over REST first: a failure below then says whether the board took the value
+        # (and only the event went missing) or not.
+        status, body = _get(host, admin_password, CURVE_SET_PATH)
+        rest_value = _json_field(body, "value") if status == 200 else "HTTP %s" % status
+        arrived, carried, values, t0 = None, {}, [], time.monotonic()
         for data in _state_events(resp, CURVE_EVENT_S):
-            if (data.get("name_id") or data.get("id")) == CURVE_SET_ID and float(data.get("value", "nan")) == new:
-                arrived = data
-                break
-        assert arrived is not None, "no state event for %s = %s after the REST set" % (CURVE_SET_ID, new)
+            key = data.get("name_id") or data.get("id")
+            carried[key] = carried.get(key, 0) + 1
+            if key == CURVE_SET_ID:
+                values.append(data.get("value"))
+                if float(data.get("value", "nan")) == new:
+                    arrived = data
+                    break
+        waited = time.monotonic() - t0
+        assert arrived is not None, (
+            "no state event for %s = %s after the REST set; REST reads %r; the stream carried %d state events "
+            "of %d entities in %.1f s%s; %s values seen: %r"
+            % (
+                CURVE_SET_ID,
+                new,
+                rest_value,
+                sum(carried.values()),
+                len(carried),
+                waited,
+                " (ended early)" if waited < CURVE_EVENT_S - 1 else "",
+                CURVE_SET_ID,
+                values,
+            )
+        )
+        assert str(rest_value) == "%.1f" % new, "REST reads %r for %s after setting %s" % (rest_value, CURVE_SET_ID, new)
     back = "/number/Curve%%20Temperature%%203/set?value=%s" % old
     assert _status(host, admin_password, back, method="POST") == 200
 

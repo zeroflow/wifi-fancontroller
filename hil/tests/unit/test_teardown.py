@@ -874,7 +874,7 @@ def test_a_pass_run_whose_lines_cannot_be_released_ends_rig_error_with_heading_a
     assert esptool_calls(rig) == []
     assert annotations(text) == [ANNOTATION + "teardown: lines not released"]
     assert "link down" not in text
-    assert heading(rig) == "## HIL run: RIG ERROR"
+    assert heading(rig) == "## \u26a0\ufe0f HIL run: RIG ERROR"
 
 
 def test_a_fail_run_whose_lines_cannot_be_released_stays_fail(rig, capsys):
@@ -885,7 +885,7 @@ def test_a_fail_run_whose_lines_cannot_be_released_stays_fail(rig, capsys):
     assert verdict_json(rig)["verdict"] == "FAIL"
     assert [e["kind"] for e in rig_errors(rig)] == ["Teardown"]
     assert annotations(capsys.readouterr().out) == []
-    assert heading(rig) == "## HIL run: FAIL"
+    assert heading(rig) == "## \u274c HIL run: FAIL"
 
 
 def test_an_earlier_rig_error_keeps_its_reason_and_gains_the_teardown_entry_and_annotation(rig, capsys):
@@ -999,7 +999,7 @@ def test_cmd_teardown_that_cannot_reach_the_supervisor_ends_rig_error(rig, cmd, 
     assert cmd.cmd_teardown() == 3
     assert (verdict_json(rig)["verdict"], verdict_json(rig)["reason"]) == ("RIG ERROR", "teardown: supervisor unreachable")
     assert annotations(capsys.readouterr().out) == [ANNOTATION + "teardown: supervisor unreachable"]
-    assert summary_head(rig) == "## HIL run: RIG ERROR"
+    assert summary_head(rig) == "## \u26a0\ufe0f HIL run: RIG ERROR"
     assert final(rig)["steps"]
 
 
@@ -1016,7 +1016,7 @@ def test_cmd_teardown_with_a_rig_error_out_of_run_teardown_names_the_class(rig, 
     assert cmd.cmd_teardown() == 3
     assert verdict_json(rig)["reason"] == "teardown: stopped (RigError)"
     assert annotations(capsys.readouterr().out) == [ANNOTATION + "teardown: stopped (RigError)"]
-    assert summary_head(rig) == "## HIL run: RIG ERROR"
+    assert summary_head(rig) == "## \u26a0\ufe0f HIL run: RIG ERROR"
 
 
 def test_cmd_teardown_with_an_unexpected_exception_prints_the_class_never_the_text(rig, cmd, monkeypatch, capsys):
@@ -1027,7 +1027,7 @@ def test_cmd_teardown_with_an_unexpected_exception_prints_the_class_never_the_te
     assert annotations(text) == [ANNOTATION + "teardown: stopped unexpectedly (Boom)"]
     assert "secret-looking" not in text
     assert "secret-looking" not in (rig.tmp / "reports" / "verdict.json").read_text()
-    assert summary_head(rig) == "## HIL run: RIG ERROR"
+    assert summary_head(rig) == "## \u26a0\ufe0f HIL run: RIG ERROR"
 
 
 def test_cmd_teardown_keeps_a_recorded_fail_when_it_cannot_reach_the_supervisor(rig, cmd, monkeypatch, capsys):
@@ -1037,7 +1037,7 @@ def test_cmd_teardown_keeps_a_recorded_fail_when_it_cannot_reach_the_supervisor(
     assert verdict_json(rig)["verdict"] == "FAIL"
     assert [e["kind"] for e in rig_errors(rig)] == ["Teardown"]
     assert annotations(capsys.readouterr().out) == []
-    assert summary_head(rig) == "## HIL run: FAIL"
+    assert summary_head(rig) == "## \u274c HIL run: FAIL"
 
 
 # ---- 03-17 follow-up (WR-03): the teardown annotation gets the rig literals ----

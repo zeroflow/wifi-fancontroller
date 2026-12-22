@@ -432,10 +432,10 @@ BASE_S = {
     ),
     # Curve editor: two authenticated GETs (start page, /0.js).
     "test_e1_curve_editor_is_served_by_the_board": 2 * WEB.HTTP_AUTH_S + ALLOWANCE_S,
-    # The authenticated /events open, two event windows (each may overrun by one blocked read), the REST set
-    # and the restore.
+    # The authenticated /events open, two event windows (each may overrun by one blocked read), the REST set,
+    # its read-back and the restore.
     "test_e2_curve_value_set_over_rest_arrives_as_event": (
-        6 * WEB.EVENTS_S + 2 * (WEB.CURVE_EVENT_S + WEB.EVENTS_S) + 2 * WEB.HTTP_AUTH_S + ALLOWANCE_S
+        6 * WEB.EVENTS_S + 2 * (WEB.CURVE_EVENT_S + WEB.EVENTS_S) + 3 * WEB.HTTP_AUTH_S + ALLOWANCE_S
     ),
     # The guarded EN reset waits for the webonly image's own mark first, then the boot and port 80.
     "test_f_password_survives_en_reset": (
@@ -545,7 +545,7 @@ def test_every_row_of_a_test_with_an_image_marker_carries_the_state_check_allowa
         "test_c_claim_window_opens_web_ui_only": 158.5,
         "test_d_password_set_in_window": 240,
         "test_e1_curve_editor_is_served_by_the_board": 190,
-        "test_e2_curve_value_set_over_rest_arrives_as_event": 270,
+        "test_e2_curve_value_set_over_rest_arrives_as_event": 300,
         "test_f_password_survives_en_reset": 292,
         "test_h_long_hold_resets_to_locked": 195.5,
         "test_z_commit_image_back_over_uart": 486,
