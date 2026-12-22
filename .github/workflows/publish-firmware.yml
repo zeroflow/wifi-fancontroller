@@ -119,7 +119,7 @@ jobs:
         fancontroller-rev3.3-esp32s2.factory.yaml
         fancontroller-rev3.3-esp32s2.qc.yaml
         fancontroller-rev3.3-esp32s2.web.factory.yaml
-      esphome-version: 2026.11.3
+      esphome-version: 2026.12.2
 
       release-summary: ${{ github.event.release.body }}
       release-url: ${{ github.event.release.html_url }}
