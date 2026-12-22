@@ -60,10 +60,34 @@ def wrapper():
 # ---- the wrapper ------------------------------------------------------------------------------------------
 
 
-def test_the_wrapper_includes_the_hardware_and_the_module_locally_and_nothing_else():
+CURVE_MIN = "std::min({id(curve_temp1).state, id(curve_temp2).state, id(curve_temp3).state, id(curve_temp4).state, id(curve_temp5).state})"
+CURVE_MAX = "std::max({id(curve_temp1).state, id(curve_temp2).state, id(curve_temp3).state, id(curve_temp4).state, id(curve_temp5).state})"
+
+
+def test_the_wrapper_includes_the_hardware_the_module_and_the_shipped_controls_locally_and_nothing_else():
     data = wrapper()
-    assert data["packages"] == {"hardware": "../hardware-rev-3.2.yaml", "web_only": "../modules/web_only.yaml"}
+    assert data["packages"] == {
+        "hardware": "../hardware-rev-3.2.yaml",
+        "web_only": "../modules/web_only.yaml",
+        "temperature_curve": "../modules/temperature_curve.yaml",
+        "temperature_curve_web": "../modules/web/temperature_curve.yaml",
+        "curve_editor_web": "../modules/web/curve_editor.yaml",
+        "onboard_rgb": {
+            "file": "../modules/onboard_rgb.yaml",
+            "vars": {"temp_low": CURVE_MIN, "temp_high": CURVE_MAX},
+        },
+        "onboard_rgb_web": "../modules/web/onboard_rgb.yaml",
+    }
     assert "github://" not in json.dumps(data["packages"])
+
+
+def test_the_wrapper_mirrors_the_controls_of_the_shipped_web_only_image():
+    """Same modules and the same onboard_rgb vars as fancontroller-rev3.3-esp32s2.web.yaml (remote there, local here)."""
+    shipped = yaml.load((REPO / "fancontroller-rev3.3-esp32s2.web.yaml").read_text(encoding="utf-8"), Loader=TagTolerantLoader)  # noqa: S506
+    packages = shipped["packages"]
+    for key in ("temperature_curve", "temperature_curve_web", "curve_editor_web", "onboard_rgb_web"):
+        assert wrapper()["packages"][key].lstrip("./") in packages[key], key
+    assert packages["onboard_rgb"]["files"][0]["vars"] == wrapper()["packages"]["onboard_rgb"]["vars"]
 
 
 def test_the_wrapper_keeps_arduino_on_the_saola_board_and_logs_on_uart0():

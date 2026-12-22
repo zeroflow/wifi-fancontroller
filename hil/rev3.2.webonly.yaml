@@ -1,8 +1,9 @@
 # HIL web-only image for Rev 3.2 (ESP32-S2, arduino framework).
 #
 # The Web Only firmware as a customer would build it: the Rev 3.2 hardware package plus
-# modules/web_only.yaml, both as local includes from the working tree (never github://,
-# so the image is built from this commit and not from @main). It is NOT layered on the
+# modules/web_only.yaml and the controls the shipped image adds (temperature curve,
+# onboard RGB, each with its web overlay, and the curve editor), all as local includes from the working tree
+# (never github://, so the image is built from this commit and not from @main). It is NOT layered on the
 # commit wrapper: Web Only has no native API, no fallback hotspot and no captive portal,
 # and those would have to be removed again one by one. hil/tools/build_image.py refuses
 # a resolved config that still has api, captive_portal, improv_serial, wifi.ap or an
@@ -36,6 +37,20 @@ substitutions:
 packages:
   hardware: !include ../hardware-rev-3.2.yaml
   web_only: !include ../modules/web_only.yaml
+  # The controls of the shipped Web Only image (fancontroller-rev3.3-esp32s2.web.yaml),
+  # same modules, overlays and vars, as local includes: the temperature curve with its
+  # web group, and the onboard RGB mode whose Temperature range runs from the lowest to
+  # the highest curve point.
+  temperature_curve: !include ../modules/temperature_curve.yaml
+  temperature_curve_web: !include ../modules/web/temperature_curve.yaml
+  # The curve editor of the shipped image: /0.js replaces the ten curve sliders.
+  curve_editor_web: !include ../modules/web/curve_editor.yaml
+  onboard_rgb: !include
+    file: ../modules/onboard_rgb.yaml
+    vars:
+      temp_low: "std::min({id(curve_temp1).state, id(curve_temp2).state, id(curve_temp3).state, id(curve_temp4).state, id(curve_temp5).state})"
+      temp_high: "std::max({id(curve_temp1).state, id(curve_temp2).state, id(curve_temp3).state, id(curve_temp4).state, id(curve_temp5).state})"
+  onboard_rgb_web: !include ../modules/web/onboard_rgb.yaml
 
 esphome:
   # At most 24 characters, and not shared with any other target (its own build tree).
