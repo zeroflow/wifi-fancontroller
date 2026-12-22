@@ -124,7 +124,8 @@ def _access_state(host, password=None):
     return None
 
 
-CURVE_IDS = ["number/Curve %s %d" % (kind, i) for i in range(1, 6) for kind in ("Temperature", "Speed")]
+# Full ids, not built from "Temperature": DUT entity names come from hil.entities only (test_contract_usage).
+CURVE_IDS = ["number/Curve Temperature %d" % i for i in range(1, 6)] + ["number/Curve Speed %d" % i for i in range(1, 6)]
 CURVE_SET_ID = "number/Curve Temperature 3"
 CURVE_EVENT_S = 20  # the initial state dump of every entity, then the event of one set
 

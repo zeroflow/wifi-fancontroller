@@ -555,6 +555,8 @@ def test_every_rig_test_module_has_the_roles_of_the_traceability_table():
             ["webonly", "webonly"],
             ["webonly", "webonly"],
             ["webonly", "webonly"],
+            ["webonly", "webonly"],
+            ["webonly", "webonly"],
             [None, "commit"],
         ],
     }
