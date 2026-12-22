@@ -33,7 +33,7 @@ def project_line_regex(build_id):
     return r"Project \S+ version " + re.escape(build_id)
 
 
-# ESPHome 2026.11.3 core/application.cpp logs `Project <name> version <version>` once per boot in the config dump.
+# ESPHome 2026.12.2 core/application.cpp logs `Project <name> version <version>` once per boot in the config dump.
 PROJECT_LINE_RE = re.compile(r"Project \S+ version (\S+)")
 
 

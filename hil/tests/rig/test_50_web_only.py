@@ -59,7 +59,7 @@ ENTITY = "text/Admin%20password"
 ACCESS_ID = "text_sensor/Access"
 LOCKED_LINE = r"Access: locked, no admin password set"
 SECURED_LINE = r"Access: secured with the admin password"
-# espota2 (ESPHome 2026.11.3) on a refused password and on a challenge without one.
+# espota2 (ESPHome 2026.12.2) on a refused password and on a challenge without one.
 OTA_WRONG_PASSWORD = "Authentication invalid. Is the password correct?"
 OTA_NO_PASSWORD = "ESP requests password, but no password given!"
 
