@@ -65,7 +65,7 @@ def test_teardown_that_cannot_reach_the_supervisor_ends_rig_error_through_the_re
     assert done.returncode == 3, done.stdout
     assert '"verdict": "RIG ERROR"' in verdict
     assert '"reason": "teardown: supervisor unreachable"' in verdict
-    assert head == "## HIL run: RIG ERROR"
-    assert step_head == "## HIL run: RIG ERROR"
+    assert head == "## \u26a0\ufe0f HIL run: RIG ERROR"
+    assert step_head == "## \u26a0\ufe0f HIL run: RIG ERROR"
     assert annotation_lines == [ANNOTATION]
     assert all(TEST_KEY not in line for line in out if not line.startswith(MASK_PREFIX))

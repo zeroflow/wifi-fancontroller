@@ -43,7 +43,7 @@ def reports(tmp_path):
 
 def test_the_heading_is_the_verdict_of_verdict_json(reports):
     text = summary.render(reports, MANIFEST)
-    assert text.startswith("## HIL run: PASS\n")
+    assert text.startswith("## \u2705 HIL run: PASS\n")
     assert "\nCommit `0123456789ab` | ESPHome 2026.10.1\n" in text
     assert "\nBaseline: not run in this run\n" in text
     assert "\nUpgrade: not run in this run\n" in text
@@ -53,7 +53,7 @@ def test_the_heading_is_the_verdict_of_verdict_json(reports):
 def test_a_verdict_other_than_pass_never_shows_pass(reports, verdict):
     put(reports, "verdict.json", {"verdict": verdict, "commit": COMMIT})
     text = summary.render(reports, MANIFEST)
-    assert text.startswith("## HIL run: %s\n" % verdict)
+    assert text.startswith("## %s HIL run: %s\n" % (summary.VERDICT_MARKS[verdict], verdict))
     assert "PASS" not in text
 
 
@@ -64,24 +64,24 @@ def test_a_missing_or_unknown_verdict_is_unknown_never_pass(reports, content):
     else:
         put(reports, "verdict.json", content)
     text = summary.render(reports, MANIFEST)
-    assert text.startswith("## HIL run: UNKNOWN\n") and "PASS" not in text
+    assert text.startswith("## \u2753 HIL run: UNKNOWN\n") and "PASS" not in text
 
 
 def test_the_dut_table_lists_each_test_with_result_and_duration(reports):
     text = summary.render(reports, MANIFEST)
     assert "### DUT A (Rev 3.2, esp32s2)" in text
-    assert "| tests.rig.test_10_smoke_dut_a::test_commit_image_boots | passed | 9.1 s |" in text
-    assert "| tests.rig.test_30_canary::test_canary_swap_is_detected | passed | 3.4 s |" in text
+    assert "| test_10_smoke_dut_a::test_commit_image_boots | \u2705 passed | 9.1 s |" in text
+    assert "| test_30_canary::test_canary_swap_is_detected | \u2705 passed | 3.4 s |" in text
 
 
 def test_the_canary_line_says_detected_or_not(reports):
-    assert "**Canary:** detected (fan 1 <-> fan 2 swap)" in summary.render(reports, MANIFEST)
+    assert "**Canary:** \u2705 detected (fan 1 <-> fan 2 swap)" in summary.render(reports, MANIFEST)
     put(reports, "canary-dut-a.json", {"detected": False, "text": "mapping looks perfect"})
-    assert "**Canary:** NOT detected: mapping looks perfect" in summary.render(reports, MANIFEST)
+    assert "**Canary:** \u274c NOT detected: mapping looks perfect" in summary.render(reports, MANIFEST)
 
 
 def test_the_final_image_line(reports):
-    assert "**Final image:** commit (3.2+hil.0123456789ab), confirmed" in summary.render(reports, MANIFEST)
+    assert "**Final image:** \u2705 commit (3.2+hil.0123456789ab), confirmed" in summary.render(reports, MANIFEST)
 
 
 def test_write_masks_the_literals_before_it_writes_the_file_and_the_step_summary(reports, tmp_path, monkeypatch):
@@ -151,13 +151,16 @@ def full(reports):
 def test_every_section_shows_in_the_documented_order(full):
     text = summary.render(full, FULL_MANIFEST)
     markers = [
-        "## HIL run: FAIL",
+        "## \u274c HIL run: FAIL",
+        "**Tests (4):** \u2705 2 passed \u00b7 \u274c 1 failed \u00b7 \u23ed\ufe0f 1 skipped",
+        "**Final image:**",
+        "### \u274c Failures",
         "Commit `0123456789ab` | ESPHome 2026.10.1",
         "Baseline: not run in this run",
         "Upgrade: not run in this run",
         "### Preflight",
         "### DUT A (Rev 3.2, esp32s2)",
-        "**Canary:** detected",
+        "**Canary:** \u2705 detected",
         "### Images",
         "### Timings",
         "### OTA rollback states",
@@ -166,7 +169,6 @@ def test_every_section_shows_in_the_documented_order(full):
         "### Rig conditions",
         "### Allowlisted boot-log lines",
         "Reset budget: 6 boots, streak 1/8",
-        "**Final image:**",
     ]
     positions = [text.index(m) for m in markers]
     assert positions == sorted(positions) and len(set(positions)) == len(markers)
@@ -180,16 +182,16 @@ def test_the_images_table_has_role_build_id_and_final(full):
 
 
 def test_the_dut_table_follows_junit_order_and_marks_failed_and_skipped(full):
-    lines = [ln for ln in summary.render(full, FULL_MANIFEST).splitlines() if ln.startswith("| tests.rig.")]
-    assert [ln.split(" | ")[1] for ln in lines] == ["passed", "failed", "skipped", "passed"]
-    assert lines[0].startswith("| tests.rig.test_10_smoke_dut_a::")
+    lines = [ln for ln in summary.render(full, FULL_MANIFEST).splitlines() if ln.startswith("| test_")]
+    assert [ln.split(" | ")[1] for ln in lines] == ["\u2705 passed", "\u274c failed", "\u23ed\ufe0f skipped", "\u2705 passed"]
+    assert lines[0].startswith("| test_10_smoke_dut_a::")
     assert lines[3].endswith("| 100.0 s |")
 
 
 def test_a_failed_test_shows_its_first_message_line_under_failures(full):
     text = summary.render(full, FULL_MANIFEST)
-    assert "### Failures" in text
-    assert "- tests.rig.test_22_qc_fans::test_fan_channels_map: Fan 2 Speed outside +-10 % of 750000" in text
+    assert "### \u274c Failures" in text
+    assert "- `test_22_qc_fans::test_fan_channels_map`: Fan 2 Speed outside +-10 % of 750000" in text
 
 
 def test_timing_rows_follow_the_fixed_order_whatever_the_file_order(full):
@@ -207,9 +209,9 @@ def test_a_timing_that_was_never_recorded_has_no_row(full):
 
 def test_flash_and_ota_outcomes_are_listed(full):
     text = summary.render(full, FULL_MANIFEST)
-    assert "Flash: 1 attempt, verified" in text
-    assert "OTA qc-auto: ok" in text
-    assert "OTA canary: FAILED (wrong build id)" in text
+    assert "Flash: \u2705 1 attempt, verified" in text
+    assert "OTA qc-auto: \u2705 ok" in text
+    assert "OTA canary: \u274c FAILED (wrong build id)" in text
 
 
 def test_skipped_tests_are_listed_with_their_reason(full):
@@ -246,12 +248,12 @@ def test_a_missing_report_reads_not_recorded_and_the_verdict_is_unchanged(full, 
     (full / name).unlink()
     text = summary.render(full, FULL_MANIFEST)
     assert marker in text
-    assert text.startswith("## HIL run: FAIL\n")
+    assert text.startswith("## \u274c HIL run: FAIL\n")
 
 
 def test_a_run_with_no_reports_at_all_still_renders(tmp_path):
     text = summary.render(tmp_path / "nothing", None)
-    assert text.startswith("## HIL run: UNKNOWN\n") and "not recorded" in text
+    assert text.startswith("## \u2753 HIL run: UNKNOWN\n") and "not recorded" in text
 
 
 def test_a_corrupt_junit_file_reads_not_recorded(full):
@@ -267,7 +269,7 @@ def test_two_tests_with_the_same_name_in_different_modules_are_two_rows(reports)
         "</testsuite></testsuites>"
     ))
     text = summary.render(reports, MANIFEST)
-    assert "| mod_a::test_x | passed |" in text and "| mod_b::test_x | passed |" in text
+    assert "| mod_a::test_x | \u2705 passed |" in text and "| mod_b::test_x | \u2705 passed |" in text
 
 
 @pytest.mark.parametrize(
@@ -277,12 +279,12 @@ def test_two_tests_with_the_same_name_in_different_modules_are_two_rows(reports)
 def test_rig_errors_render_as_their_own_rows(full, kind, prefix):
     put(full, "rig-errors.json", [{"nodeid": "tests/rig/test_x.py::test_a", "kind": kind, "message": "it happened"}])
     text = summary.render(full, FULL_MANIFEST)
-    assert "- %sit happened (tests/rig/test_x.py::test_a)" % prefix in text
+    assert "- \u26a0\ufe0f %sit happened (tests/rig/test_x.py::test_a)" % prefix in text
 
 
 def test_a_rig_error_before_any_test_has_no_node_id(full):
     put(full, "rig-errors.json", [{"nodeid": None, "kind": "RigError", "message": "manifest: schema must be 2"}])
-    assert "- RIG ERROR: manifest: schema must be 2\n" in summary.render(full, FULL_MANIFEST)
+    assert "- \u26a0\ufe0f RIG ERROR: manifest: schema must be 2\n" in summary.render(full, FULL_MANIFEST)
 
 
 def test_no_rig_errors_say_none(full):
@@ -292,7 +294,7 @@ def test_no_rig_errors_say_none(full):
 def test_allowlisted_boot_log_lines_are_listed_as_warnings(full):
     put(full, "allowlisted-errors.json", {"lines": ["E (1234) task_wdt: esp_task_wdt_reset(707): task not found"]})
     text = summary.render(full, FULL_MANIFEST)
-    assert "### Allowlisted boot-log lines\n\n- WARNING E (1234) task_wdt: esp_task_wdt_reset(707): task not found" in text
+    assert "### Allowlisted boot-log lines\n\n- \u26a0\ufe0f WARNING E (1234) task_wdt: esp_task_wdt_reset(707): task not found" in text
 
 
 def test_no_allowlisted_lines_say_none(full):
@@ -301,12 +303,12 @@ def test_no_allowlisted_lines_say_none(full):
 
 def test_the_final_image_line_says_when_it_is_not_confirmed(full):
     put(full, "final-image.json", {"image": "last-green", "version": None, "confirmed": False, "known_good_source": "last-green"})
-    assert "**Final image:** last-green (unknown version), NOT confirmed" in summary.render(full, FULL_MANIFEST)
+    assert "**Final image:** \u274c last-green (unknown version), NOT confirmed" in summary.render(full, FULL_MANIFEST)
 
 
 def test_pipes_in_a_test_name_cannot_break_the_table(reports):
     put(reports, "raw/junit.xml", '<testsuites><testsuite><testcase classname="m" name="test_a[x|y]" time="1"/></testsuite></testsuites>')
-    assert "| m::test_a[x\\|y] | passed |" in summary.render(reports, MANIFEST)
+    assert "| m::test_a[x\\|y] | \u2705 passed |" in summary.render(reports, MANIFEST)
 
 
 # ------------------------------------------------------------------ timings.json
@@ -425,11 +427,11 @@ def test_the_preflight_section_lists_each_check_and_each_warning_for_this_commit
     put(full, "preflight.json", PREFLIGHT)
     text = summary.render(full, FULL_MANIFEST)
     section = text[text.index("### Preflight"):text.index("### DUT A")]
-    assert "| supervisor reachable | ok |" in section
-    assert "| contract | ok (21 names) |" in section
-    assert "| %s bridge clients | ok (0 after 26 s) |" % A in section
-    assert "| %s boot | not checked (DUT B joins the suite in Phase 4) |" % B in section
-    assert "- WARNING stray bridge client on %s evicted after 26 s" % A in section
+    assert "| supervisor reachable | \u2705 ok |" in section
+    assert "| contract | \u2705 ok (21 names) |" in section
+    assert "| %s bridge clients | \u2705 ok (0 after 26 s) |" % A in section
+    assert "| %s boot | \u2796 not checked (DUT B joins the suite in Phase 4) |" % B in section
+    assert "- \u26a0\ufe0f WARNING stray bridge client on %s evicted after 26 s" % A in section
     assert "Heal: no heal" in section
     assert summary.PREFLIGHT_NOT_RUN not in section
 
@@ -462,7 +464,7 @@ def test_a_heal_shows_its_source_and_version(full):
     put(full, "preflight.json", healed)
     text = summary.render(full, FULL_MANIFEST)
     assert "Heal: healed with v1.6.0 (3.2)" in text
-    assert "- WARNING %s healed with v1.6.0 (3.2)" % A in text
+    assert "- \u26a0\ufe0f WARNING %s healed with v1.6.0 (3.2)" % A in text
 
 
 def test_a_heal_that_could_not_start_shows_its_cause(full):
@@ -474,7 +476,7 @@ def test_a_heal_that_could_not_start_shows_its_cause(full):
     }
     put(full, "preflight.json", failed)
     text = summary.render(full, FULL_MANIFEST)
-    assert "| %s boot | heal impossible: no image |" % A in text
+    assert "| %s boot | \u274c heal impossible: no image |" % A in text
     assert "Heal: heal impossible: no image" in text
     assert "Warnings: none" in text
 
@@ -574,7 +576,7 @@ def test_a_tag_drift_adds_the_warning_line_right_after_the_baseline_line(reports
         " + NVS replay captured with v1.6.0"
     ]
     after = [line for line in lines[lines.index(head[0]) + 1:] if line][0]
-    assert after == "WARNING: NVS captured with v1.6.0, baseline v1.7.0"
+    assert after == "\u26a0\ufe0f WARNING: NVS captured with v1.6.0, baseline v1.7.0"
 
 
 def test_a_baseline_without_the_nvs_replay_says_so(reports):
