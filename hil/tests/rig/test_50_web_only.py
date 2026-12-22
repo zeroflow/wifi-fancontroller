@@ -255,12 +255,19 @@ def test_e2_curve_value_set_over_rest_arrives_as_event(dut_a, admin_password):
     host = dut_a.cfg.host
     seen = {}
     with _opener(host, admin_password).open("http://%s/events" % host, timeout=EVENTS_S) as resp:
+        # The board sends no bare state event to a client until its initial listing of every entity is done
+        # (web_server deferrable_send_state drops them), so a set made during the listing never shows up.
+        # The listing names each entity once: the first entity seen twice means it is done.
+        listed, listing_done = set(), False
         for data in _state_events(resp, CURVE_EVENT_S):
             key = data.get("name_id") or data.get("id")
+            if key in listed:
+                listing_done = True
+                break
+            listed.add(key)
             if key in CURVE_IDS:
                 seen[key] = data
-            if len(seen) == len(CURVE_IDS):
-                break
+        assert listing_done, "the initial listing did not end within %d s (%d entities listed)" % (CURVE_EVENT_S, len(listed))
         assert sorted(seen) == sorted(CURVE_IDS), "curve numbers missing from the event stream: %r" % (
             sorted(set(CURVE_IDS) - set(seen)),
         )
