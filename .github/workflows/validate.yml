@@ -95,6 +95,15 @@ jobs:
       - name: Localize examples to the working tree
         run: python3 tools/localize-examples.py
 
+      - name: Localize board configs to the working tree
+        # A pull request that adds a module and includes it from a board config
+        # over github://...@main would fail until the module is on main. On a
+        # pull request the board configs are validated from .test-build/boards/
+        # (local includes); on a push to main as they are, over @main, which is
+        # what customers build.
+        if: github.event_name == 'pull_request'
+        run: python3 tools/localize-examples.py --boards
+
       - name: Validate every config
         # Actions defaults a container job's run steps to sh, which here is
         # dash, and this script uses bash arrays. Declare the interpreter
@@ -112,7 +121,12 @@ jobs:
             esphome config "$f" > /dev/null || FAILED+=("$f")
           done
 
-          for f in fancontroller-rev*.yaml; do
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            BOARDS=(.test-build/boards/fancontroller-rev*.yaml)
+          else
+            BOARDS=(fancontroller-rev*.yaml)
+          fi
+          for f in "${BOARDS[@]}"; do
             echo "--- config: $f"
             esphome config "$f" > /dev/null || FAILED+=("$f")
           done
