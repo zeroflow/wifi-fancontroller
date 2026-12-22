@@ -16,6 +16,15 @@ offers encryption gets it.
 The worker runs with a minimal environment (IN-04, T-03-26): PATH, HOME, LANG, LC_ALL and TMPDIR
 when set, the key and the plaintext flag. HIL_SUPERVISOR_KEY, GITHUB_* and everything else the
 harness inherited never reach a process that imports esphome.
+
+Password mode (the webonly image only, test_50 step a): Ota.upload_with_password is the one explicit
+opt-in. The Web Only image authenticates ESPHome OTA with a password and offers no encryption, so this
+upload is plaintext transport with password auth by nature, and it is never reached by the key path:
+the worker sees HIL_OTA_MODE=password and, only when the caller gives one, HIL_OTA_PASSWORD, both in
+its environment, never argv, and never together with HIL_OTA_KEY (the worker refuses that mix). It
+calls run_ota with that password, noise_psk=None, plaintext_fallback=False and allow_plaintext_upload
+False. test_50 uses it to prove the web-only image REJECTS a wrong and a missing password; nothing in
+the harness uploads an image with a real password.
 """
 
 import logging
@@ -33,6 +42,9 @@ OTA_ATTEMPT_S = 180  # run_ota itself retries 3 times, 5 s apart, 20 s connect t
 TAIL_LINES = 40
 KEY_ENV = "HIL_OTA_KEY"
 ALLOW_PLAINTEXT_ENV = "HIL_OTA_ALLOW_PLAINTEXT"
+MODE_ENV = "HIL_OTA_MODE"
+PASSWORD_MODE = "password"
+PASSWORD_ENV = "HIL_OTA_PASSWORD"
 PASSED_ENV = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR")  # the only inherited variables the worker sees
 # The worker prints this line the moment espota2 logs "OTA successful", i.e. right after it
 # sent the end acknowledgement and before the DUT reboots. The launcher turns it into the
@@ -72,8 +84,19 @@ class Ota:
         go to a device that offers no encryption (the release-to-commit upgrade only); the default
         refuses it.
         """
+        return self._run(path, worker_env(key, allow_plaintext), deadline_s, on_done)
+
+    def upload_with_password(self, path, password, deadline_s=OTA_ATTEMPT_S, on_done=None):
+        """One upload with ESPHome password auth and no key (password mode, see the module docstring).
+
+        For the webonly image only, which has no OTA encryption. `password` None sends no password at all
+        (espota2 then refuses the device's challenge). The password reaches the worker in its environment
+        only. Never raises for an upload outcome; see OtaResult.reason.
+        """
+        return self._run(path, password_worker_env(password), deadline_s, on_done)
+
+    def _run(self, path, env, deadline_s, on_done):
         argv = self._cmd + [self._host, str(self._port), str(path)]
-        env = worker_env(key, allow_plaintext)
         started = time.monotonic()
         proc = subprocess.Popen(
             argv,
@@ -142,6 +165,18 @@ def worker_env(key, allow_plaintext=False):
     return env
 
 
+def password_worker_env(password):
+    """The worker's whole environment in password mode: PASSED_ENV when set, the mode, the password when given.
+
+    Never HIL_OTA_KEY and never the plaintext flag: password mode has no key to fall back from.
+    """
+    env = {name: os.environ[name] for name in PASSED_ENV if name in os.environ}
+    env[MODE_ENV] = PASSWORD_MODE
+    if password is not None:
+        env[PASSWORD_ENV] = password
+    return env
+
+
 class _SuccessMark(logging.Handler):
     """Print DONE_LINE when espota2 logs that the upload was acknowledged. A missing line only
     costs the caller its precise end mark (it falls back); it never changes the upload."""
@@ -161,8 +196,21 @@ def main(argv):
         print("usage: python -m hil.ota <host> <port> <firmware path>")
         return EXIT_SETUP
     host, port_text, path = argv
+    mode = os.environ.get(MODE_ENV)
+    if mode not in (None, PASSWORD_MODE):
+        print("%s must be unset or %s" % (MODE_ENV, PASSWORD_MODE))
+        return EXIT_SETUP
     key = os.environ.get(KEY_ENV, "")
-    if not key:
+    password = None
+    if mode == PASSWORD_MODE:
+        if KEY_ENV in os.environ or ALLOW_PLAINTEXT_ENV in os.environ:
+            print("password mode takes no %s and no %s" % (KEY_ENV, ALLOW_PLAINTEXT_ENV))
+            return EXIT_SETUP
+        password = os.environ.get(PASSWORD_ENV)
+        if password == "":
+            print("%s is empty (leave it unset to send no password)" % PASSWORD_ENV)
+            return EXIT_SETUP
+    elif not key:
         print("%s is not set" % KEY_ENV)
         return EXIT_SETUP
     try:
@@ -187,18 +235,30 @@ def main(argv):
     logger.setLevel(logging.INFO)
     allow_plaintext = os.environ.get(ALLOW_PLAINTEXT_ENV) == "1"
     try:
-        # Keywords only: ota_type sits before noise_psk in the signature. No fallback ever: a failed
-        # encrypted handshake ends the upload. allow_plaintext_upload only for the one upload that
-        # asked for it, to a device that offers no encryption at all (the release image).
-        code, _detail = espota2.run_ota(
-            host,
-            port,
-            None,
-            Path(path),
-            noise_psk=key,
-            plaintext_fallback=False,
-            allow_plaintext_upload=allow_plaintext,
-        )
+        if mode == PASSWORD_MODE:
+            # Password auth, no key: the webonly image offers no encryption (module docstring).
+            code, _detail = espota2.run_ota(
+                host,
+                port,
+                password,
+                Path(path),
+                noise_psk=None,
+                plaintext_fallback=False,
+                allow_plaintext_upload=False,
+            )
+        else:
+            # Keywords only: ota_type sits before noise_psk in the signature. No fallback ever: a failed
+            # encrypted handshake ends the upload. allow_plaintext_upload only for the one upload that
+            # asked for it, to a device that offers no encryption at all (the release image).
+            code, _detail = espota2.run_ota(
+                host,
+                port,
+                None,
+                Path(path),
+                noise_psk=key,
+                plaintext_fallback=False,
+                allow_plaintext_upload=allow_plaintext,
+            )
     finally:
         for handler in handlers:
             logger.removeHandler(handler)

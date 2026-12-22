@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the Rev 3.2 HIL images (commit, qc-auto, canary, broken) from the working tree.
+"""Build the Rev 3.2 HIL images (commit, qc-auto, canary, broken, webonly) from the working tree.
 
 Runs inside the pinned ESPHome container (ghcr.io/esphome/esphome:<pin>), stdlib
 plus the image's PyYAML, from the repository root:
@@ -16,6 +16,8 @@ Output, and nothing else, in --out:
     canary-3.2.ota.bin     the canary image (OTA only, never a final image)
     broken-3.2.ota.bin     the broken image: no network at all, OTA file only, never final
                            and never a heal image (D-40)
+    webonly-3.2.ota.bin    the Web Only image (hardware + modules/web_only.yaml, no API):
+                           OTA file only, never final and never a heal image
     manifest.json          schema 2: one entry per image with role, rev, chip, offset,
                            framework, build_id, final, sha256 of every file, ...
 
@@ -42,7 +44,9 @@ What it does:
 --check-configs resolves every target with placeholder values (no compile) and checks
 each resolved config against hil/frameworks.toml, the entity names the tests drive, the
 UART0 logger, one fan PWM frequency and, for the canary, its deliberate pin swap and, for
-the broken image, the absence of wifi, api, ota and safe_mode (D-40, D-41). It
+the broken image, the absence of wifi, api, ota and safe_mode (D-40, D-41) and, for
+the Web Only image, no api, no captive portal, no hotspot, a web server and an
+unencrypted web_only_ota entry. It
 prints one line per problem and "checked <n> configs: <k> problem(s)", and exits 2 on any
 problem. --all and the default build run the same check on the real-value configs before
 the first compile, so a config with the wrong framework can never be built (D-34).
@@ -92,6 +96,9 @@ CUSTOMER_REV32 = "fancontroller-rev3.2-esp32s2.yaml"
 # Build order is manifest order. The commit image comes first; qc-auto, canary and broken
 # are never final (D-25) and carry no factory file: they only ever travel by OTA (D-23).
 # The broken image has no network at all (D-40): the runner delivers it over UART.
+# The webonly image is not built from a customer config (customer_config None): its wrapper
+# includes the hardware package and modules/web_only.yaml directly, and every wrapper is
+# checked for a surviving remote package reference before anything resolves.
 TARGETS = (
     {
         "role": "commit", "rev": "3.2", "customer_config": CUSTOMER_REV32,
@@ -121,9 +128,16 @@ TARGETS = (
         "esphome_name": "fancontroller-brk-r3-2", "final": False, "factory": False,
         "ota_out": "broken-3.2.ota.bin", "factory_out": None,
     },
+    {
+        "role": "webonly", "rev": "3.2", "customer_config": None,
+        "wrapper": os.path.join("hil", "rev3.2.webonly.yaml"),
+        "chip": "esp32s2", "offset": "0x0", "framework": "arduino",
+        "esphome_name": "fancontroller-web-r3-2", "final": False, "factory": False,
+        "ota_out": "webonly-3.2.ota.bin", "factory_out": None,
+    },
 )
 # The tag between "<rev>+" and ".<hil_commit>" in each role's build ID.
-BUILD_ID_TAG = {"commit": "hil", "qc-auto": "qc", "canary": "canary", "broken": "broken"}
+BUILD_ID_TAG = {"commit": "hil", "qc-auto": "qc", "canary": "canary", "broken": "broken", "webonly": "webonly"}
 FAN_OUTPUT_IDS = ("pwm_fan1", "pwm_fan2", "pwm_fan3", "pwm_fan4")
 
 NETWORK_KEYS = ("hil_wifi_ssid", "hil_wifi_password", "hil_dut_api_key")
@@ -664,12 +678,17 @@ REQUIRED_ENTITIES = (
     + tuple("Button USR%d" % n for n in (1, 2, 3))
 )
 QC_ENTITIES = ("QC Device Info", "QC Safe Mode Boot")
-# Roles that must not carry the QC entities: the commit image is the shipped configuration and
-# the broken image is the commit wrapper without its network (D-40).
-NO_QC_ROLES = ("commit", "broken")
+# Roles that must not carry the QC entities: the commit image is the shipped configuration, the
+# broken image is the commit wrapper without its network (D-40) and the webonly image is the Web
+# Only firmware as a customer builds it.
+NO_QC_ROLES = ("commit", "broken", "webonly")
 # Top-level keys a broken image must not have (D-40): any of them would make it reachable.
 BROKEN_FORBIDDEN_KEYS = ("wifi", "api", "ota", "safe_mode", "captive_portal", "improv_serial",
                          "http_request", "update")
+# Top-level keys a webonly image must not have: Web Only has no native API (it would be a way
+# around the admin password), no captive portal and no serial provisioning.
+WEBONLY_FORBIDDEN_KEYS = ("api", "captive_portal", "improv_serial", "esp32_improv")
+WEBONLY_OTA_ID = "web_only_ota"
 ENTITY_DOMAINS = ("fan", "sensor", "binary_sensor", "text_sensor", "button", "switch", "light")
 
 
@@ -779,6 +798,8 @@ def check_configs(resolved_by_target, table, network_values, placeholders=None):
             rollback = advanced.get("enable_ota_rollback") if isinstance(advanced, dict) else None
             if rollback is not None and rollback is not False:
                 problems.append("broken: esp32.advanced.enable_ota_rollback is not false (D-41)")
+        if target["role"] == "webonly":
+            problems.extend(webonly_problems(resolved))
     canary = resolved_by_target.get(("canary", "3.2"))
     if canary is not None:
         qc = resolved_by_target.get(("qc-auto", "3.2"))
@@ -794,6 +815,50 @@ def check_configs(resolved_by_target, table, network_values, placeholders=None):
             if not swapped:
                 problems.append("canary: pwm_fan1/pwm_fan2 pins are not swapped")
     return sorted(problems)
+
+
+def webonly_problems(resolved):
+    """What makes a resolved webonly config not the Web Only firmware the rig tests (keys only, no values).
+
+    No native API, captive portal or serial provisioning; WiFi without the fallback hotspot; a web
+    server; the module's ESPHome OTA entry, unencrypted (its password is set at runtime, an encryption
+    key would replace the password auth the test checks), and no web upload.
+    """
+    problems = []
+    for forbidden in WEBONLY_FORBIDDEN_KEYS:
+        if forbidden in resolved:
+            problems.append("webonly: the resolved config has %s" % forbidden)
+    wifi = resolved.get("wifi")
+    if not isinstance(wifi, dict):
+        problems.append("webonly: the resolved config has no wifi")
+    elif "ap" in wifi:
+        problems.append("webonly: wifi still has the fallback hotspot (ap)")
+    if not isinstance(resolved.get("web_server"), dict):
+        problems.append("webonly: the resolved config has no web_server")
+    ota = resolved.get("ota")
+    entries = [e for e in ota if isinstance(e, dict)] if isinstance(ota, list) else []
+    own = [e for e in entries if e.get("id") == WEBONLY_OTA_ID]
+    if len(own) != 1 or own[0].get("platform") != "esphome":
+        problems.append("webonly: no esphome ota entry with id %s" % WEBONLY_OTA_ID)
+    elif "encryption" in own[0]:
+        problems.append("webonly: ota %s is encrypted (its password auth would not be tested)" % WEBONLY_OTA_ID)
+    if any(e.get("platform") == "web_server" for e in entries):
+        problems.append("webonly: the resolved config has ota platform web_server (web upload)")
+    return problems
+
+
+def check_wrappers(repo_root, targets, reader=None):
+    """Refuse a wrapper whose packages: block names a remote reference (the image must come from the tree)."""
+    reader = reader or read_text
+    for target in targets:
+        check_no_remote_packages(reader(os.path.join(repo_root, target["wrapper"])), target["wrapper"])
+
+
+def localize_customers(repo_root, build_dir, targets):
+    """Write the localized customer config of every target that has one into build_dir."""
+    for customer in sorted({t["customer_config"] for t in targets if t["customer_config"]}):
+        with open(os.path.join(build_dir, customer), "w", encoding="utf-8") as handle:
+            handle.write(localize_config(repo_root, customer))
 
 
 # ----------------------------------------------------------------- pin guard
@@ -905,10 +970,9 @@ def build(args, env, reader=read_text):
     configs.update(overrides)
     hil_commit = build_hil_commit(commit, overrides)  # one marker per build (manifest rule)
 
+    check_wrappers(REPO_ROOT, [t for t in targets if t["role"] not in overrides])
     os.makedirs(build_dir, exist_ok=True)
-    for customer in sorted({t["customer_config"] for t in targets}):
-        with open(os.path.join(build_dir, customer), "w", encoding="utf-8") as handle:
-            handle.write(localize_config(REPO_ROOT, customer))
+    localize_customers(REPO_ROOT, build_dir, targets)
 
     out_dir = args.out if os.path.isabs(args.out) else os.path.join(REPO_ROOT, args.out)
     log_path = os.path.join(build_dir, COMPILE_LOG_NAME)
@@ -987,10 +1051,9 @@ def check_configs_command(reader=read_text):
         return 2
     table = load_framework_table(reader(os.path.join(REPO_ROOT, FRAMEWORKS_FILE)))
     build_dir = os.path.join(REPO_ROOT, BUILD_DIR_NAME)
+    check_wrappers(REPO_ROOT, TARGETS)
     os.makedirs(build_dir, exist_ok=True)
-    for customer in sorted({t["customer_config"] for t in TARGETS}):
-        with open(os.path.join(build_dir, customer), "w", encoding="utf-8") as handle:
-            handle.write(localize_config(REPO_ROOT, customer))
+    localize_customers(REPO_ROOT, build_dir, TARGETS)
     resolved_by_key = {}
     for target in TARGETS:
         key = (target["role"], target["rev"])
@@ -1284,6 +1347,21 @@ def self_test():
           and broken_target[0]["framework"] == "arduino"
           and broken_target[0]["esphome_name"] == "fancontroller-brk-r3-2", str(broken_target))
     check("every target has a build ID tag", all(t["role"] in BUILD_ID_TAG for t in TARGETS))
+    webonly_target = [t for t in TARGETS if t["role"] == "webonly"]
+    check("the webonly target is non-final, has no factory file, no customer config and ships as "
+          "webonly-3.2.ota.bin on arduino",
+          len(webonly_target) == 1 and webonly_target[0]["final"] is False
+          and webonly_target[0]["factory"] is False and webonly_target[0]["factory_out"] is None
+          and webonly_target[0]["customer_config"] is None
+          and webonly_target[0]["ota_out"] == "webonly-3.2.ota.bin"
+          and webonly_target[0]["framework"] == "arduino"
+          and webonly_target[0]["wrapper"] == os.path.join("hil", "rev3.2.webonly.yaml")
+          and webonly_target[0]["esphome_name"] == "fancontroller-web-r3-2", str(webonly_target))
+    check("every real wrapper passes the remote package check", raises(check_wrappers, REPO_ROOT, TARGETS) is None)
+    message = raises(check_wrappers, REPO_ROOT, TARGETS[-1:],
+                     lambda _path: "packages:\n  hw: github://zeroflow/wifi-fancontroller/hardware-rev-3.2.yaml@main\n")
+    check("a wrapper with a github:// package is refused",
+          message is not None and "remote package reference" in message, repr(message))
 
     import tempfile
     fan_hz = {(t["role"], t["rev"]): 25000 for t in TARGETS if not t["final"]}
@@ -1444,6 +1522,10 @@ def self_test():
             resolved["text_sensor"] = [{"platform": "debug", "device": {"name": "QC Device Info"},
                                         "reset_reason": {"name": "QC Reset Reason"}}]
             resolved["button"] = [{"platform": "safe_mode", "name": "QC Safe Mode Boot"}]
+        if target["role"] == "webonly":
+            resolved["wifi"] = {"networks": [{"ssid": "x"}]}
+            resolved["web_server"] = {"version": 3, "auth": {"username": "admin"}}
+            resolved["ota"] = [{"platform": "esphome", "id": WEBONLY_OTA_ID, "port": 3232}]
         return resolved
 
     import copy
@@ -1554,6 +1636,30 @@ def self_test():
     problems = check_configs(wrong_broken, table, network_real)
     check("a broken config with another framework is reported",
           any(p.startswith("broken: rev 3.2: framework esp-idf") for p in problems), str(problems))
+    check("the webonly image does not need the QC entities",
+          check_configs({k: v for k, v in all_good().items() if k[0] == "webonly"}, table, network_real) == [])
+    for forbidden in WEBONLY_FORBIDDEN_KEYS:
+        with_key = all_good()
+        with_key[("webonly", "3.2")][forbidden] = {}
+        problems = check_configs(with_key, table, network_real)
+        check("a webonly config with %s is reported" % forbidden,
+              "webonly: the resolved config has %s" % forbidden in problems, str(problems))
+    for label, change, expected in (
+        ("a fallback hotspot", lambda r: r["wifi"].update(ap={}), "webonly: wifi still has the fallback hotspot (ap)"),
+        ("no wifi", lambda r: r.pop("wifi"), "webonly: the resolved config has no wifi"),
+        ("no web_server", lambda r: r.pop("web_server"), "webonly: the resolved config has no web_server"),
+        ("no web_only_ota", lambda r: r.update(ota=[]), "webonly: no esphome ota entry with id web_only_ota"),
+        ("an encrypted web_only_ota", lambda r: r["ota"][0].update(encryption={}),
+         "webonly: ota web_only_ota is encrypted (its password auth would not be tested)"),
+        ("a web upload", lambda r: r["ota"].append({"platform": "web_server"}),
+         "webonly: the resolved config has ota platform web_server (web upload)"),
+        ("another framework", lambda r: r["esp32"]["framework"].update(type="esp-idf"),
+         "webonly: rev 3.2: framework esp-idf, table says arduino"),
+    ):
+        changed = all_good()
+        change(changed[("webonly", "3.2")])
+        problems = check_configs(changed, table, network_real)
+        check("a webonly config with %s is reported" % label, expected in problems, str(problems))
     lonely = {k: v for k, v in all_good().items() if k[0] == "canary"}
     problems = check_configs(lonely, table, network_real)
     check("a canary without a qc-auto config to compare against is reported",

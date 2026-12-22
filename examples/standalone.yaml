@@ -1,10 +1,16 @@
 # Example: Standalone Rev 3.1 with a local web UI (no Home Assistant)
 #
 # This example demonstrates a controller configured without Home Assistant
-# and without any remote package source: both the hardware package and the
-# speed-control module are pulled from a local checkout via relative
-# !include, and the fan curve is controlled entirely through the built-in
-# web_server v3 UI, grouped into one named section.
+# and without any remote package source: the hardware package, the Web Only
+# package, the speed-control module and its web UI overlay are all pulled from
+# a local checkout via relative !include. The fan curve is controlled entirely
+# through the built-in web_server v3 UI, grouped into named sections.
+#
+# modules/web_only.yaml brings web_server, the Digest login and ESPHome OTA.
+# After flashing, the board is locked: hold BOOT for 3 s while it runs,
+# release, open http://<board-ip>/ and set the admin password. Then log in as
+# "admin". Holding BOOT for 10 s deletes the password again. See
+# /reference/modules/web-only/ for the details.
 #
 # See /reference/standalone/ for the full walkthrough of both workflows this
 # example demonstrates: running without Home Assistant, and using modules
@@ -21,6 +27,11 @@ packages:
       t2: "50.0"
       fanpercent1: "30.0"
       fanpercent2: "100.0"
+  # web_server v3 with login, claim on the BOOT button, groups for the
+  # hardware entities, and ESPHome OTA behind the same password
+  web_only: !include ../modules/web_only.yaml
+  # Puts the entities of temperature_linear into their own web UI group
+  temperature_linear_web: !include ../modules/web/temperature_linear.yaml
 
 esphome:
   name: standalone-fancontroller
@@ -38,9 +49,7 @@ logger:
 # is nothing for the API to connect to. See /reference/standalone/ for the
 # alternative (set reboot_timeout: 0s) if you keep api: for other reasons.
 
-# Enable OTA updates
-ota:
-  - platform: esphome
+# ESPHome OTA comes from modules/web_only.yaml, locked with the admin password.
 
 # WiFi configuration
 wifi:
@@ -58,61 +67,7 @@ captive_portal:
 # Home Assistant required. See /reference/standalone/ for the walkthrough.
 improv_serial:
 
-# Security: web_server serves plain, unauthenticated HTTP on port 80.
-#   - Trusted LAN only. Do not forward this port through your router.
-#   - Never expose it to the internet.
-#   - If your network is shared, set auth: -- see /reference/web-server/
-#     for the walkthrough.
-web_server:
-  version: 3
-  local: true
-  sorting_groups:
-    - id: grp_temp_linear
-      name: "Linear Temperature Control"
-      sorting_weight: 100
-
-number:
-  - id: !extend linear_t_off
-    web_server:
-      sorting_group_id: grp_temp_linear
-      sorting_weight: 10
-  - id: !extend linear_t1
-    web_server:
-      sorting_group_id: grp_temp_linear
-      sorting_weight: 20
-  - id: !extend linear_t2
-    web_server:
-      sorting_group_id: grp_temp_linear
-      sorting_weight: 30
-  - id: !extend linear_fanpercent1
-    web_server:
-      sorting_group_id: grp_temp_linear
-      sorting_weight: 40
-  - id: !extend linear_fanpercent2
-    web_server:
-      sorting_group_id: grp_temp_linear
-      sorting_weight: 50
-
-sensor:
-  - id: !extend linear_output_value
-    web_server:
-      sorting_group_id: grp_temp_linear
-      sorting_weight: 60
-
-switch:
-  - id: !extend auto_control_fan1
-    web_server:
-      sorting_group_id: grp_temp_linear
-      sorting_weight: 70
-  - id: !extend auto_control_fan2
-    web_server:
-      sorting_group_id: grp_temp_linear
-      sorting_weight: 80
-  - id: !extend auto_control_fan3
-    web_server:
-      sorting_group_id: grp_temp_linear
-      sorting_weight: 90
-  - id: !extend auto_control_fan4
-    web_server:
-      sorting_group_id: grp_temp_linear
-      sorting_weight: 100
+# No web_server: block. modules/web_only.yaml provides it (version 3,
+# local: true, log: false, Digest login), and the overlay above groups the
+# module entities. Keep the board on a trusted LAN and never forward port 80
+# through your router.

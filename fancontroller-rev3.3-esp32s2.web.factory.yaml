@@ -1,0 +1,16 @@
+# WiFi Fan Controller - Revision 3.3 (ESP32-S2) - Web Only, Factory Configuration
+# The image behind the "Web Only" choice of the flash button on the product
+# site and the image the Web Only update manifest points to. Improv Serial for
+# the WiFi setup over USB already comes from the base configuration, because a
+# Web Only build has no fallback hotspot.
+
+packages:
+  core: !include fancontroller-rev3.3-esp32s2.web.yaml
+
+esphome:
+  project:
+    name: zeroflow.fancontroller-rev3-3-web
+    # Release version, CalVer YEAR.MONTH.PATCH, not the hardware revision.
+    # It must equal the release tag without the leading "v":
+    # publish-firmware.yml checks that before it builds.
+    version: "2026.11.0"

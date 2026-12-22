@@ -1,0 +1,147 @@
+---
+title: Web Only (without Home Assistant)
+description: Flash the Web Only firmware, set it up over USB, claim the board with the BOOT button and run it from its own web page
+sidebar:
+  label: Web Only
+  order: 2
+---
+
+import FlashButton from '../../../components/FlashButton.astro';
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+The Web Only firmware runs the board without Home Assistant. Its built-in web page is the only way to operate it: fan speeds, sensors and module settings all show up at `http://<board-ip>/`, served from the board itself, so it also works in a network without internet access.
+
+A Web Only board has no Home Assistant API and no network log. After flashing it is **locked**: nobody can log in until you hold the BOOT button and set an admin password. That way the image can be published without a password built in, and nobody else on your network can take over a freshly flashed board.
+
+<Aside type="note" title="Rev 3.3 only">
+A ready-made Web Only image exists for Rev 3.3. For Rev 1.0 to 3.2, build your own configuration with the [Web Only module](/reference/modules/web-only/).
+</Aside>
+
+## What you'll need
+
+- A Rev 3.3 board and its 12V power supply
+- A USB-C data cable (not charge-only)
+- Chrome or Edge on a computer (the flash button uses the Web Serial API)
+
+## Flash and connect to WiFi
+
+<Steps>
+
+1. **Connect the board over USB** and power it as usual.
+
+2. **Flash the Web Only image**
+
+   <FlashButton manifest="/firmware/fancontroller-r3-3-web.manifest.json" label="Flash Rev 3.3 Web Only" />
+
+   Choose the serial port of the board and confirm. Flashing takes about a minute.
+
+3. **Enter your WiFi credentials** when the dialog asks for them. They are sent to the board over USB (Improv Serial).
+
+   The Web Only firmware has no fallback hotspot. An open hotspot would let anyone in radio range change the WiFi credentials, so WiFi is only ever set over USB. If your WiFi changes later, connect the board over USB again and use the same button: the dialog offers to change the WiFi without reflashing.
+
+4. **Find the board's address.** Look it up in your router, or open `http://fancontroller-r3-3-web-xxxxxx.local/`, where `xxxxxx` is the end of the board's MAC address (also shown in the router).
+
+</Steps>
+
+Opening the page now asks for a login, and no login works yet. That is the locked state. Claim the board next.
+
+## Claim the board and set the admin password
+
+<Steps>
+
+1. **Hold the BOOT button for 3 seconds while the board is running.** The status LED turns solid amber. Release the button: the claim window opens and the LED blinks amber.
+
+   Press BOOT only while the board runs, never while plugging in the power or USB. BOOT held at power-on starts the chip's flashing mode, and the board looks dead. Unplug, plug in again, and nothing is lost.
+
+2. **Open `http://<board-ip>/` within 5 minutes.** During the claim window the page opens without a login.
+
+3. **Type your admin password into "Admin password"** in the Status group and confirm. Use 8 to 64 characters, and pick one you use nowhere else.
+
+   The claim window closes right away, the LED blinks green three times, and the browser asks for a login.
+
+4. **Log in with the user name `admin`** and your new password.
+
+</Steps>
+
+The password field always reads empty, the password is never shown again, and outside the claim window the field ignores any input. "Access" in the Status group then shows "Password input ignored: claim window closed" for 10 seconds, otherwise it shows whether the board is locked, open for claiming or secured. To change the password later, open a claim window again with BOOT and set a new one.
+
+If no password is set within 5 minutes, the claim window closes and the board returns to its previous state.
+
+## What the web page offers
+
+After logging in you find these groups:
+
+| Group | Content |
+|-------|---------|
+| Sensor and Control | Temperature and humidity of the onboard sensor |
+| Fans | The four fans: on, off and speed |
+| Sensors | The RPM of each fan |
+| Curve Editor | The temperature curve as a graph with five points you can drag, the current temperature and the current working point |
+| Temperature Curve | The Silent, Balanced, Aggressive and Server presets, the current curve output and one "Auto Control Fan" switch per fan |
+| Onboard RGB | What the fan LEDs show (Off, Temperature or RPM), their brightness and "RGB Full RPM" |
+| USR Buttons with Auto/Manual Mode | One "Manual Override" switch per fan and "Clear Fan Overrides" |
+| Status | Access state, admin password and firmware update |
+
+**Temperature curve.** The curve controls all four fans from the onboard temperature sensor right after flashing. To set a fan by hand, switch its "Auto Control Fan" off first, otherwise the curve overrides your setting at the next update. See [Temperature Curve](/reference/modules/temperature-curve/) for how the points work.
+
+**Curve editor.** The graph at the top of the page shows the curve with the temperature across and the fan speed upwards. Drag a point with the mouse or your finger; it snaps to 0.5 °C and 1 %. The board saves the point when you let go, there is no save button. If saving fails, for example because the board dropped off the network, a red note appears below the graph and the point jumps back to the value the board has. The dashed line marks the current temperature and the orange dot the speed the curve sets for it right now. Points may pass each other; the board always reads them sorted by temperature. A preset, or a change from a second browser, moves the points in the graph without reloading.
+
+If the graph does not appear, the page shows the ten sliders Curve Temperature 1 to 5 and Curve Speed 1 to 5 in the Temperature Curve group instead. They set the same values.
+
+**Onboard RGB.** In RPM mode (the default) each fan LED goes from red (stopped) to green at the RPM set in "RGB Full RPM". Set that to your fans' top speed. In Temperature mode all four LEDs go from blue at the lowest curve point to red at the highest. Off leaves the LEDs to you. See [Onboard RGB](/reference/modules/onboard-rgb/).
+
+**Buttons on the board.** USR1 to USR3 control the fans without the web page:
+
+| Button | Action |
+|--------|--------|
+| USR2 | Select a fan. Each press moves on to the next fan; its LED shows the selection (magenta: manual, blue: automatic) |
+| USR2, hold about 1 s | Switch the selected fan between the temperature curve and manual control |
+| USR1 | Selected fan 10 % faster, and it switches to manual control |
+| USR3 | Selected fan 10 % slower (off at 0 %), and it switches to manual control |
+
+A fan in manual control keeps its speed until you switch it back, with the button or with its "Manual Override" switch on the web page. "Clear Fan Overrides" puts all four back under the curve. After 30 seconds without a press the selection ends and the LEDs show the Onboard RGB colours again. See [USR Buttons with Auto/Manual Mode](/reference/modules/usr-buttons-mode/).
+
+The Web Only image has no entity for an external LED strip on the NeoPixel port. The Home Assistant image keeps it.
+
+## Reset the password
+
+Forgot the password? **Hold BOOT for 10 seconds** while the board runs. The LED blinks white five times, the admin password is deleted and the board is locked again, as after flashing. WiFi and all fan and module settings stay. Then claim it again as described above.
+
+## Status LED
+
+| LED | Meaning |
+|-----|---------|
+| Solid amber | BOOT held for 3 s. Release now to open the claim window |
+| Amber, blinking | Claim window open: the web page is reachable without login |
+| Green, 3 blinks | Admin password saved |
+| White, 5 blinks | Password reset, the board is locked |
+| Green / red | Back to normal: WiFi connected / not connected |
+
+Only the board status LED is used. The fan LEDs follow the Onboard RGB setting.
+
+## Updates
+
+The web page shows a "Firmware Update" entry in the Status group. It checks the Web Only update channel, which only ever offers newer Web Only images for this revision, never the Home Assistant image. The board needs internet access to look for and download updates. Your admin password and settings stay across updates.
+
+## Debugging
+
+A Web Only board has no network log. Connect it over USB and read the log there, for example with `esphome logs <config> --device /dev/ttyACM0` or the logs view of [ESPHome Web](https://web.esphome.io/).
+
+## Security notes
+
+- The board is protected by the admin password. Keep it on your home network; never forward port 80 from your router to the board.
+- Logins use HTTP Digest, so the password does not travel over the network in readable form when you log in. It does travel in plain text once, when you set it in the claim window.
+- There is no delay or lockout after wrong passwords. A long password that you use nowhere else is your protection against guessing.
+- Anyone who can press the BOOT button can claim or reset the board. Physical access counts as ownership.
+
+## Back to Home Assistant
+
+Flash the standard image from [First Setup](/getting-started/first-setup/#re-flash-firmware-optional) over USB, set the WiFi in the same dialog, and adopt the board in Home Assistant as described in [Home Assistant](/getting-started/home-assistant/). Both images use the same framework, so switching in either direction is safe.
+
+The admin password stays stored on the board when you switch to the Home Assistant image. If you later flash Web Only again, the board starts secured with that old password. To start fresh, hold BOOT for 10 seconds on the Web Only image before you switch, or after you come back.
+
+## Related
+
+- [Web Only module](/reference/modules/web-only/): how it works, building your own Web Only configuration, grouping module entities
+- [Web Interface](/reference/web-server/): the `web_server` component and its options
+- [Standalone Usage](/reference/standalone/): running modules without Home Assistant

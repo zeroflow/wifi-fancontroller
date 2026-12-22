@@ -631,13 +631,13 @@ def test_the_head_lines_are_masked_like_the_rest(reports):
     assert "HIL-Example-Net" not in text and "Upgrade: v2026.11.0 " in text
 
 
-def test_timing_order_starts_with_the_upgrade_leg_and_ends_with_the_last_serial_flash():
+def test_timing_order_starts_with_the_upgrade_leg_and_ends_with_the_web_only_ota():
     assert summary.TIMING_ORDER == (
         "baseline_flash", "ota_baseline_commit", "ota_baseline_commit_boot", "soak_mark", "restore_flash", "restore_boot",
         "ota_qc-auto", "ota_qc-auto_boot", "ota_canary", "ota_canary_boot",
         "ota_rollback_fresh", "ota_rollback_fresh_boot", "rollback_reset", "rollback_boot",
         "ota_rollback_marked", "ota_rollback_marked_boot", "rollback_mark", "ota_broken",
-        "flash", "boot",
+        "flash", "boot", "ota_webonly",
     )
 
 

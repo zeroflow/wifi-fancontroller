@@ -19,8 +19,8 @@ NOT_RECORDED = "not recorded"
 TIMINGS = "timings.json"
 # Fixed row order of the Timings table (CI-05), in run order (D-36): the release baseline, the upgrade OTA and its
 # mark, the serial restore, the OTA chain, the rollback tests (03-13: the armed OTA, the forced reset's time after
-# it and the boot it brought back, the OTA back to commit and its mark), the broken OTA, the recovery flash. An
-# OTA's boot time follows its transfer.
+# it and the boot it brought back, the OTA back to commit and its mark), the broken OTA, the recovery flash, the
+# Web Only OTA (test_50). An OTA's boot time follows its transfer.
 TIMING_ORDER = (
     "baseline_flash",
     "ota_baseline_commit",
@@ -42,6 +42,7 @@ TIMING_ORDER = (
     "ota_broken",
     "flash",
     "boot",
+    "ota_webonly",
 )
 BASELINE_REPORT = "baseline-dut-a.json"
 UPGRADE_REPORT = "upgrade-dut-a.json"

@@ -1,0 +1,113 @@
+# WiFi Fan Controller - Revision 3.3 (ESP32-S2) - Web Only
+# Base configuration for the Web Only firmware: no Home Assistant API, the
+# built-in web UI is the only way to operate the board.
+#
+# modules/web_only.yaml adds web_server v3 (local, without log panel), the
+# Digest login, the claim gesture on the BOOT button and ESPHome OTA behind the
+# admin password. After flashing, the board is locked until its owner holds
+# BOOT for 3 s and sets the admin password in the web UI. See
+# /getting-started/web-only/ on the product site.
+#
+# Included controls: the temperature curve (modules/temperature_curve.yaml)
+# with the curve editor (modules/web/curve_editor.yaml),
+# the onboard RGB mode (modules/onboard_rgb.yaml) and the USR buttons with
+# auto/manual mode (modules/usr_buttons_mode.yaml), each with its web UI
+# group. The external NeoPixel port is left out on purpose; the Home
+# Assistant image keeps it.
+#
+# The framework stays arduino, exactly as in the Home Assistant image of this
+# revision. Never change it: switching the framework can brick the board.
+
+packages:
+  hardware: github://zeroflow/wifi-fancontroller/hardware-rev-3.3.yaml@main
+  web_only: github://zeroflow/wifi-fancontroller/modules/web_only.yaml@main
+  # Temperature curve, switchable per fan with "Auto Control Fan 1" to "Fan 4"
+  temperature_curve: github://zeroflow/wifi-fancontroller/modules/temperature_curve.yaml@main
+  temperature_curve_web: github://zeroflow/wifi-fancontroller/modules/web/temperature_curve.yaml@main
+  # Curve editor: drag the five curve points on a graph instead of ten
+  # sliders. Served by the board itself, nothing comes from the internet.
+  curve_editor_web: github://zeroflow/wifi-fancontroller/modules/web/curve_editor.yaml@main
+  # Onboard fan LEDs: Off, Temperature or RPM. In Temperature mode the colour
+  # range runs from the lowest to the highest curve point.
+  onboard_rgb:
+    url: https://github.com/zeroflow/wifi-fancontroller
+    ref: main
+    files:
+      - path: modules/onboard_rgb.yaml
+        vars:
+          temp_low: "std::min({id(curve_temp1).state, id(curve_temp2).state, id(curve_temp3).state, id(curve_temp4).state, id(curve_temp5).state})"
+          temp_high: "std::max({id(curve_temp1).state, id(curve_temp2).state, id(curve_temp3).state, id(curve_temp4).state, id(curve_temp5).state})"
+  onboard_rgb_web: github://zeroflow/wifi-fancontroller/modules/web/onboard_rgb.yaml@main
+  # USR buttons: USR2 selects a fan, USR2 held toggles it between automatic
+  # and manual, USR1 and USR3 make it faster and slower.
+  usr_buttons_mode:
+    url: https://github.com/zeroflow/wifi-fancontroller
+    ref: main
+    files:
+      - path: modules/usr_buttons_mode.yaml
+        vars:
+          friendly_name: "Fancontroller"
+  usr_buttons_mode_web: github://zeroflow/wifi-fancontroller/modules/web/usr_buttons_mode.yaml@main
+
+esphome:
+  name: fancontroller-r3-3-web
+  friendly_name: fancontroller
+  name_add_mac_suffix: true
+  min_version: 2026.8.0
+  project:
+    name: zeroflow.fancontroller-rev3-3-web
+    # Release version, CalVer YEAR.MONTH.PATCH, not the hardware revision.
+    # It must equal the release tag without the leading "v":
+    # publish-firmware.yml checks that before it builds.
+    version: "2026.11.0"
+
+esp32:
+  board: esp32-s2-saola-1
+  framework:
+    type: arduino
+
+# USB log only. There is no network log in a Web Only build.
+logger:
+  id: logger_component
+
+# No api: on purpose. ESPHome OTA comes from modules/web_only.yaml.
+
+# Required by ota.http_request and update.http_request
+http_request:
+
+ota:
+  - platform: http_request
+    id: ota_http_request
+
+# Firmware update check. The Web Only manifest only ever offers Web Only
+# images of this revision, never the Home Assistant image.
+update:
+  - platform: http_request
+    id: firmware_update
+    name: "Firmware Update"
+    source: https://fancontroller.arthofer.dev/firmware/fancontroller-r3-3-web.manifest.json
+    web_server:
+      sorting_group_id: grp_status
+      sorting_weight: 100
+
+# No fallback hotspot and no captive portal on purpose: an open hotspot would
+# let anyone in radio range change the WiFi credentials without a login.
+# WiFi credentials come over USB only, through Improv Serial below.
+wifi:
+  id: wifi_component
+
+# The only way to set the WiFi credentials: the flash button on the product
+# site (or ESPHome Web) sends them over USB right after flashing, and again
+# whenever the board has to move to another WiFi.
+# Note: ESP32-S2 does not support Bluetooth LE provisioning (improv_ble)
+improv_serial:
+
+# The raw USR button states mean nothing in the web UI; usr_buttons_mode
+# reads them, the page does not show them.
+binary_sensor:
+  - id: !extend btn_usr1
+    internal: true
+  - id: !extend btn_usr2
+    internal: true
+  - id: !extend btn_usr3
+    internal: true

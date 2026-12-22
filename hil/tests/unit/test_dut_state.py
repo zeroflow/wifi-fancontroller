@@ -509,8 +509,12 @@ LIST_ROLES = textwrap.dedent(
         def __init__(self):
             self.found = {}
         def pytest_collection_finish(self, session):
+            per_module = {}
             for item in session.items:
-                self.found[item.path.name] = state_roles(item.get_closest_marker("image"), item.path.name)
+                per_module.setdefault(item.path.name, []).append(state_roles(item.get_closest_marker("image"), item.path.name))
+            # One entry per module when all its tests share the roles, else the roles of each test in order.
+            for name, roles in per_module.items():
+                self.found[name] = roles[0] if all(r == roles[0] for r in roles) else roles
 
     plugin = Plugin()
     code = pytest.main(["--collect-only", "-q", "-p", "no:cacheprovider", "tests/rig"], plugins=[plugin])
@@ -545,6 +549,16 @@ def test_every_rig_test_module_has_the_roles_of_the_traceability_table():
         "test_37_rollback_after_mark.py": [None, "commit"],
         "test_40_broken_image_is_dark.py": ["commit", None],
         "test_41_uart_recovery.py": [None, "commit"],
+        "test_50_web_only.py": [
+            ["commit", "webonly"],
+            ["webonly", "webonly"],
+            ["webonly", "webonly"],
+            ["webonly", "webonly"],
+            ["webonly", "webonly"],
+            ["webonly", "webonly"],
+            ["webonly", "webonly"],
+            [None, "commit"],
+        ],
     }
 
 

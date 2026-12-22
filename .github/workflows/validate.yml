@@ -95,6 +95,15 @@ jobs:
       - name: Localize examples to the working tree
         run: python3 tools/localize-examples.py
 
+      - name: Localize board configs to the working tree
+        # A pull request that adds a module and includes it from a board config
+        # over github://...@main would fail until the module is on main. On a
+        # pull request the board configs are validated from .test-build/boards/
+        # (local includes); on a push to main as they are, over @main, which is
+        # what customers build.
+        if: github.event_name == 'pull_request'
+        run: python3 tools/localize-examples.py --boards
+
       - name: Validate every config
         # Actions defaults a container job's run steps to sh, which here is
         # dash, and this script uses bash arrays. Declare the interpreter
@@ -112,7 +121,12 @@ jobs:
             esphome config "$f" > /dev/null || FAILED+=("$f")
           done
 
-          for f in fancontroller-rev*.yaml; do
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            BOARDS=(.test-build/boards/fancontroller-rev*.yaml)
+          else
+            BOARDS=(fancontroller-rev*.yaml)
+          fi
+          for f in "${BOARDS[@]}"; do
             echo "--- config: $f"
             esphome config "$f" > /dev/null || FAILED+=("$f")
           done
@@ -352,6 +366,28 @@ jobs:
       - name: Report PlatformIO cache size
         if: always()
         run: du -sh "${{ github.workspace }}/.pio-cache" 2>/dev/null || echo "No cache directory present."
+
+  web-ui-bundle:
+    name: Web Only UI bundle matches the pin
+    # modules/web/curve_editor/fancontroller-ui.js is generated from
+    # curve-editor.js and the standard web UI inside the pinned ESPHome
+    # release, and checked in because js_include needs the file at compile
+    # time. The tool rebuilds it in ghcr.io/esphome/esphome:<pin> and fails
+    # when the checked-in file differs, so an ESPHome bump or an edit of
+    # curve-editor.js without a rebuild cannot slip through. A hosted runner,
+    # not a container job: the tool starts the image itself, and node on the
+    # runner checks that the bundle parses as a module.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Rebuild and compare the bundle
+        run: python3 tools/build_web_ui.py --check
 
   lint-workflows:
     name: Lint workflow syntax

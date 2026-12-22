@@ -7,8 +7,9 @@ the ROM download banner followed the Bootloader mark, no OTA upload happened dur
 answered for the first time after the flash, and it reports the commit's build ID. The recovery boot passes the
 same D-14 boot-log gate as the smoke boot (bootlog.check_boot_window, Amendment 4 exception included).
 
-This flash is the run's last write: DUT A ends on the commit image, running the commit image's own
-bootloader, so the final image is never inside an OTA rollback window (D-36).
+After this flash DUT A runs the commit image under the commit image's own bootloader, outside any OTA
+rollback window (D-36). test_50 (Web Only) starts from here and ends the same way: its last test writes the
+commit factory image over UART again, so that flash is the run's last write.
 """
 
 import time

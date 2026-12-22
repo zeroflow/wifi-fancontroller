@@ -102,6 +102,7 @@ Substitution names live in one shared namespace across every package. If two mod
 | [Temperature Curve Triple Independent](/reference/modules/temperature-curve-triple-independent/) | Medium | Three switchable profiles with separate axes and separate source sensors | 37 (numbers, select, sensor, switches, binary sensor) | All |
 | [RPM PI Control](/reference/modules/rpm-pi-control/) | Advanced | Exact RPM targeting per fan | 31 (numbers, sensors, switches, button) | All |
 | [RPM Status LEDs](/reference/modules/rpm-status-leds/) | Simple | Visual RPM feedback via board LEDs | 0 (writes to existing LED entities) | Rev 3.1+ |
+| [Onboard RGB](/reference/modules/onboard-rgb/) | Simple | Switch the board LEDs between off, temperature and RPM colour | 3 (select, 2 numbers) | Rev 3.1+ |
 | [Stall Guard](/reference/modules/stall-guard/) | Simple | Fan stall detection and automatic recovery | 9 (binary sensors, text sensors, button) | All |
 | [Fallback Mode](/reference/modules/fallback-mode/) | Simple | Keeps fans running when the Home Assistant control loop dies | 10 (binary sensors, text sensor, sensors, buttons) | All |
 | [USR Buttons](/reference/modules/usr-buttons/) | Simple | Physical button control of individual fan speeds | 5 (button, 4 switches) | Rev 3.1+ |
@@ -137,22 +138,23 @@ You can only use **one** temperature control module at a time (PID, Linear, Curv
 
 ### Compatibility matrix
 
-Most modules can be combined freely. The two exceptions are: temperature modules are mutually exclusive (see above), and Stall Guard conflicts with RPM PI Control (both write to PWM outputs). The full compatibility matrix:
+Most modules can be combined freely. The exceptions are: temperature modules are mutually exclusive (see above), Stall Guard conflicts with RPM PI Control (both write to PWM outputs), and Onboard RGB conflicts with RPM Status LEDs (both write to the fan LEDs). The full compatibility matrix:
 
-| | Temp PID | Temp Linear | Temp Curve | Temp Curve Dual | Temp Curve Triple | Temp Curve Triple Indep. | RPM PI Control | RPM Status LEDs | Stall Guard | Fallback Mode | USR Buttons | USR Buttons Mode |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **Temperature PID** | n/a | ❌ | ❌ | ❌ | ❌ | ❌ | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Temperature Linear** | ❌ | n/a | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Temperature Curve** | ❌ | ❌ | n/a | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Temperature Curve Dual** | ❌ | ❌ | ❌ | n/a | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Temperature Curve Triple** | ❌ | ❌ | ❌ | ❌ | n/a | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Temperature Curve Triple Independent** | ❌ | ❌ | ❌ | ❌ | ❌ | n/a | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **RPM PI Control** | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ | n/a | ✅ | ❌ | ❌ | ✅ | ✅ |
-| **RPM Status LEDs** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | n/a | ✅ | ✅ | ✅ | ✅ |
-| **Stall Guard** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | n/a | ✅ | ✅ | ✅ |
-| **[Fallback Mode](/reference/modules/fallback-mode/)** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | n/a | ✅ | ✅ |
-| **USR Buttons** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | n/a | ❌ |
-| **[USR Buttons with Auto/Manual Mode](/reference/modules/usr-buttons-mode/)** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | n/a |
+| | Temp PID | Temp Linear | Temp Curve | Temp Curve Dual | Temp Curve Triple | Temp Curve Triple Indep. | RPM PI Control | RPM Status LEDs | Onboard RGB | Stall Guard | Fallback Mode | USR Buttons | USR Buttons Mode |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| **Temperature PID** | n/a | ❌ | ❌ | ❌ | ❌ | ❌ | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Temperature Linear** | ❌ | n/a | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Temperature Curve** | ❌ | ❌ | n/a | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Temperature Curve Dual** | ❌ | ❌ | ❌ | n/a | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Temperature Curve Triple** | ❌ | ❌ | ❌ | ❌ | n/a | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Temperature Curve Triple Independent** | ❌ | ❌ | ❌ | ❌ | ❌ | n/a | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **RPM PI Control** | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ | n/a | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ |
+| **RPM Status LEDs** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | n/a | ❌ | ✅ | ✅ | ✅ | ✅ |
+| **Onboard RGB** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | n/a | ✅ | ✅ | ✅ | ✅ |
+| **Stall Guard** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | n/a | ✅ | ✅ | ✅ |
+| **[Fallback Mode](/reference/modules/fallback-mode/)** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | n/a | ✅ | ✅ |
+| **USR Buttons** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | n/a | ❌ |
+| **[USR Buttons with Auto/Manual Mode](/reference/modules/usr-buttons-mode/)** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | n/a |
 
 ## Module List
 
@@ -175,6 +177,8 @@ Most modules can be combined freely. The two exceptions are: temperature modules
 - **[RPM PI Control](/reference/modules/rpm-pi-control/)** -- Closed-loop RPM regulation that maintains exact fan speeds regardless of load changes. Useful when you need consistent, precise airflow.
 
 - **[RPM Status LEDs](/reference/modules/rpm-status-leds/)** -- Colors the per-fan RGB LEDs based on RPM (red at 0, green at full speed). Requires Rev 3.1+ hardware with per-fan RGB LEDs.
+
+- **[Onboard RGB](/reference/modules/onboard-rgb/)**: lets you switch the per-fan RGB LEDs between off, a temperature colour and an RPM colour at runtime, with adjustable brightness and full RPM. Part of the Web Only image. Do not combine with RPM Status LEDs.
 
 ### Fan Safety
 
