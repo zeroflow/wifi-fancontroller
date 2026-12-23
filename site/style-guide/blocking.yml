@@ -12,11 +12,17 @@
 #   bash site/scripts/verify-prose.sh --write-config
 
 DocsEN.Dashes:
+  - getting-started/firmware-updates.mdx
   - getting-started/first-setup.mdx
+  - getting-started/home-assistant.mdx
   - getting-started/index.mdx
   - getting-started/web-only.mdx
   - reference/compliance.md
   - reference/datasheet.md
+  - reference/hardware/rev-1-0.mdx
+  - reference/hardware/rev-2-0.mdx
+  - reference/hardware/rev-3-0.mdx
+  - reference/hardware/rev-3-x.mdx
   - reference/index.md
   - reference/modules/fallback-mode.md
   - reference/modules/onboard-rgb.md

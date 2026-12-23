@@ -29,7 +29,7 @@ packages:
 - **MCU:** ESP32-WROOM-32E
 - **Board platform:** esp32dev
 - **Power:** external 12V DC SELV supply, not included (5.5x2.1mm barrel jack, centre positive, 12V DC ±5%)
-- **Max total input current:** 2.5A (set by the DC barrel jack -- applies to the sum of all fans plus board electronics, not per fan header; size your supply to the combined draw of the fans you connect). See [Safety and Compliance](/reference/compliance/).
+- **Max total input current:** 2.5A (set by the DC barrel jack; applies to the sum of all fans plus board electronics, not per fan header). Size your supply to the combined draw of the fans you connect. See [Safety and Compliance](/reference/compliance/).
 - **Flashing:** Serial header (100mil and SOCbite)
 - **Fan outputs:** 4x PWM headers
 - **Status LED:** Red (single)
@@ -42,7 +42,7 @@ packages:
 <FlashButton manifest="/firmware/fancontroller-r1-0.manifest.json" label="Flash Rev 1.0 Factory Firmware" />
 
 <Aside type="note" title="Serial flashing required">
-Rev 1.0 uses a serial header for flashing -- you need a USB-to-serial adapter connected to the flashing header. This is different from Rev 2.0+ which use USB-C directly.
+Rev 1.0 uses a serial header for flashing: you need a USB-to-serial adapter connected to the flashing header. This is different from Rev 2.0+ which use USB-C directly.
 </Aside>
 
 ## ESP32 Pin Assignment
@@ -100,6 +100,6 @@ The board offers two external inputs, e.g. for a door intrusion alarm or a 100% 
 
 ## Example Configurations
 
-- **[Basic Configuration](https://github.com/zeroflow/wifi-fancontroller/blob/main/examples/basic-rev-1.0.yaml)** -- Minimal setup with 4 fans and essential features
+- **[Basic Configuration](https://github.com/zeroflow/wifi-fancontroller/blob/main/examples/basic-rev-1.0.yaml)**: Minimal setup with 4 fans and essential features
 
 For more examples, see the [examples directory](https://github.com/zeroflow/wifi-fancontroller/tree/main/examples).
