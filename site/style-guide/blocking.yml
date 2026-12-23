@@ -20,6 +20,7 @@ DocsEN.Dashes:
   - reference/index.md
   - reference/modules/fallback-mode.md
   - reference/modules/onboard-rgb.md
+  - reference/modules/temperature-curve-per-fan.md
   - reference/modules/temperature-curve-triple-independent.md
   - reference/modules/usr-buttons-mode.md
   - reference/modules/web-only.md

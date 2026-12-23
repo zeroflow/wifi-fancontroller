@@ -47,6 +47,7 @@ reference/modules/rpm-pi-control.md: moderate
 reference/modules/rpm-status-leds.md: moderate
 reference/modules/stall-guard.md: moderate
 reference/modules/temperature-curve-dual.md: moderate
+reference/modules/temperature-curve-per-fan.md: moderate
 reference/modules/temperature-curve-triple-independent.md: moderate
 reference/modules/temperature-curve-triple.md: moderate
 reference/modules/temperature-curve.md: moderate

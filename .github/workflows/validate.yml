@@ -139,6 +139,9 @@ jobs:
           fi
           echo "All configs valid."
 
+      - name: Check opt-in per-fan profiles
+        run: python3 tools/test-temperature-curve-per-fan.py
+
       - name: Validate HIL configs
         # The HIL, qc-auto and canary configs resolve against the committed
         # framework table (hil/frameworks.toml), so a wrong framework or a
