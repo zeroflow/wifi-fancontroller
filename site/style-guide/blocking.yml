@@ -16,19 +16,31 @@ DocsEN.Dashes:
   - getting-started/first-setup.mdx
   - getting-started/home-assistant.mdx
   - getting-started/index.mdx
+  - getting-started/troubleshooting.md
   - getting-started/web-only.mdx
   - reference/compliance.md
   - reference/datasheet.md
+  - reference/hardware/index.md
   - reference/hardware/rev-1-0.mdx
   - reference/hardware/rev-2-0.mdx
   - reference/hardware/rev-3-0.mdx
   - reference/hardware/rev-3-x.mdx
   - reference/index.md
   - reference/modules/fallback-mode.md
+  - reference/modules/index.md
   - reference/modules/onboard-rgb.md
+  - reference/modules/rpm-pi-control.md
+  - reference/modules/rpm-status-leds.md
+  - reference/modules/stall-guard.md
+  - reference/modules/temperature-curve-dual.md
   - reference/modules/temperature-curve-per-fan.md
   - reference/modules/temperature-curve-triple-independent.md
+  - reference/modules/temperature-curve-triple.md
+  - reference/modules/temperature-curve.md
+  - reference/modules/temperature-linear.md
+  - reference/modules/temperature-pid.md
   - reference/modules/usr-buttons-mode.md
+  - reference/modules/usr-buttons.md
   - reference/modules/web-only.md
   - reference/qwiic/examples/bme680-bsec2.md
   - reference/qwiic/examples/bme680.md

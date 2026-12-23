@@ -11,7 +11,7 @@ Works with all hardware revisions (Rev 1.0 through Rev 3.3).
 
 ## Purpose
 
-The Temperature PID module provides closed-loop PID thermostat control that automatically adjusts fan speed to maintain a target temperature. It creates a climate entity in Home Assistant that acts as a thermostat -- set your desired temperature and the controller handles the rest.
+The Temperature PID module provides closed-loop PID thermostat control that automatically adjusts fan speed to maintain a target temperature. It creates a climate entity in Home Assistant that acts as a thermostat: set your desired temperature and the controller handles the rest.
 
 ### How PID Works for Fan Control
 
@@ -23,7 +23,7 @@ PID stands for Proportional-Integral-Derivative, three terms that work together:
 
 ## When to Use
 
-Choose PID when you need precise temperature maintenance with automatic adjustment -- for example, keeping a server closet at exactly 25 C. PID is the most capable temperature module but requires more configuration than the alternatives.
+Choose PID when you need precise temperature maintenance with automatic adjustment, for example keeping a server closet at exactly 25 C. PID is the most capable temperature module but requires more configuration than the alternatives.
 
 For simpler setups, consider [Temperature Linear](/reference/modules/temperature-linear/) (three-zone mapping) or [Temperature Curve](/reference/modules/temperature-curve/) (custom multi-point profile). See the [modules overview](/reference/modules/) for a comparison table.
 
@@ -57,13 +57,13 @@ This module cooperates with [Stall Guard](/reference/modules/stall-guard/) via a
 
 | Entity                      | Range    | Step  | Default | Description                                           |
 | --------------------------- | -------- | ----- | ------- | ----------------------------------------------------- |
-| PID kp                      | 0 -- 50  | 0.1   | 3.0     | Proportional gain (UI scale)                          |
-| PID ki                      | 0 -- 0.2 | 0.001 | 0.005   | Integral gain (UI scale)                              |
-| PID kd                      | 0 -- 200 | 1     | 0.0     | Derivative gain (UI scale)                            |
-| PID Deadband Threshold Low  | 0 -- 5 C | 0.05  | 0.25    | How far below target before PID reacts                |
-| PID Deadband Threshold High | 0 -- 5 C | 0.05  | 0.25    | How far above target before PID reacts                |
-| PID Deadband ki Multiplier  | 0 -- 0.2 | 0.01  | 0.04    | Ki scaling inside deadband (0.04 = 4% of normal Ki)   |
-| Fan Minimum Speed           | 0 -- 30% | 1     | 0       | Minimum fan speed enforced by PID (0 = fans can stop) |
+| PID kp                      | 0 to 50  | 0.1   | 3.0     | Proportional gain (UI scale)                          |
+| PID ki                      | 0 to 0.2 | 0.001 | 0.005   | Integral gain (UI scale)                              |
+| PID kd                      | 0 to 200 | 1     | 0.0     | Derivative gain (UI scale)                            |
+| PID Deadband Threshold Low  | 0 to 5 C | 0.05  | 0.25    | How far below target before PID reacts                |
+| PID Deadband Threshold High | 0 to 5 C | 0.05  | 0.25    | How far above target before PID reacts                |
+| PID Deadband ki Multiplier  | 0 to 0.2 | 0.01  | 0.04    | Ki scaling inside deadband (0.04 = 4% of normal Ki)   |
+| Fan Minimum Speed           | 0 to 30% | 1     | 0       | Minimum fan speed enforced by PID (0 = fans can stop) |
 
 A Fan Minimum Speed of 0 lets the PID drive the output down to 0%. Whether the fan then stops is a property of the fan, not of the module; many PWM fans hold a minimum speed at 0% duty cycle. See [Fan Compatibility](/reference/fan-compatibility/).
 
@@ -247,9 +247,9 @@ When you set `kp = 3.0` in the HA interface, the controller internally uses `0.0
 
 | Parameter | UI Value (HA) | Internal Value | UI Range |
 | --------- | ------------- | -------------- | -------- |
-| kp        | 3.0           | 0.03           | 0 -- 50  |
-| ki        | 0.005         | 0.00005        | 0 -- 0.2 |
-| kd        | 0.0           | 0.0            | 0 -- 200 |
+| kp        | 3.0           | 0.03           | 0 to 50  |
+| ki        | 0.005         | 0.00005        | 0 to 0.2 |
+| kd        | 0.0           | 0.0            | 0 to 200 |
 
 To convert: **Internal = UI / 100**
 
@@ -266,8 +266,8 @@ The default values (`kp = 3.0`, `ki = 0.005`, `kd = 0.0`) work well for most set
 **Getting started:**
 
 - Set your target temperature in the thermostat entity and observe the behavior for 10-15 minutes
-- Watch the **P term** sensor in HA -- it should react proportionally to temperature changes
-- Watch the **I term** sensor -- it should slowly climb if the P term alone can't reach the target
+- Watch the **P term** sensor in HA: it should react proportionally to temperature changes
+- Watch the **I term** sensor: it should slowly climb if the P term alone can't reach the target
 - The **output value** sensor shows the combined fan speed percentage
 
 **When to use Autotune:**
@@ -280,7 +280,7 @@ The default values (`kp = 3.0`, `ki = 0.005`, `kd = 0.0`) work well for most set
 
 - Increase `kp` if fans react too slowly to temperature changes
 - Increase `ki` if the temperature settles slightly above or below the target
-- Leave `kd` at 0 unless you see oscillation -- temperature changes are usually slow enough that derivative control isn't needed
+- Leave `kd` at 0 unless you see oscillation. Temperature changes are usually slow enough that derivative control isn't needed
 
 **Deadband:**
 
@@ -319,7 +319,7 @@ packages:
 
 This becomes the climate component's process variable, so the thermostat's current temperature is the external sensor's reading.
 
-Retune after switching sensors. A sensor at the end of a cable responds more slowly to fan changes than the onboard sensor does, and that added lag changes the gains that behave well -- start by reducing `kp` and re-checking for oscillation.
+Retune after switching sensors. A sensor at the end of a cable responds more slowly to fan changes than the onboard sensor does, and that added lag changes the gains that behave well. Start by reducing `kp` and re-checking for oscillation.
 
 Omit the variable and it falls back to `fancontroller_temperature`, so existing configurations keep working unchanged. A misspelled id fails the build rather than quietly falling back to the onboard sensor.
 
@@ -330,5 +330,5 @@ If you also run the [SSD1306 OLED](/reference/qwiic/examples/ssd1306/) module, n
 The module names the sensor it is reading in its boot log, so you can confirm from a log dump that the override took effect.
 
 :::caution[External sensors and startup]
-A sensor that needs time before its first reading -- an SCD41 warming up, a BME680 on a long update interval, a Dallas probe -- reports no value for a while after boot. The PID controller has no process variable during that window. The first write to the fans at boot comes from the manual-override fan restoring its state through the same output; with no reading yet, the module runs the fans at `pid_failsafe_speed` (default **100%**) instead of 0 %, until the first reading lands. The same applies later to a NAN reading (a sensor that reports NAN on a failed read, or a timeout filter). With the thermostat set to OFF the fans stay off. Keep the sensor's `update_interval` short if that matters to you. With the onboard HDC1080 the fans run at full speed for up to about 10 seconds after boot; `modules/bme680.yaml` defaults to a 60 second interval, which stretches it considerably.
+A sensor that needs time before its first reading (an SCD41 warming up, a BME680 on a long update interval, a Dallas probe) reports no value for a while after boot. The PID controller has no process variable during that window. The first write to the fans at boot comes from the manual-override fan restoring its state through the same output; with no reading yet, the module runs the fans at `pid_failsafe_speed` (default **100%**) instead of 0 %, until the first reading lands. The same applies later to a NAN reading (a sensor that reports NAN on a failed read, or a timeout filter). With the thermostat set to OFF the fans stay off. Keep the sensor's `update_interval` short if that matters to you. With the onboard HDC1080 the fans run at full speed for up to about 10 seconds after boot; `modules/bme680.yaml` defaults to a 60 second interval, which stretches it considerably.
 :::

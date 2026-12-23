@@ -11,7 +11,7 @@ Works with all hardware revisions (Rev 1.0 through Rev 3.3).
 
 ## Purpose
 
-The Temperature Linear module provides a simple three-zone mapping from temperature to fan speed. Define your temperature thresholds and fan speed percentages, and the controller handles the rest -- no complex tuning required.
+The Temperature Linear module provides a simple three-zone mapping from temperature to fan speed. Define your temperature thresholds and fan speed percentages, and the controller handles the rest, no complex tuning required.
 
 ## When to Use
 
@@ -61,11 +61,11 @@ With the defaults (t_off=25, t1=30, t2=50, fanpercent1=30%, fanpercent2=100%):
 
 | Entity                 | Range    | Step | Unit | Default | Description                       |
 | ---------------------- | -------- | ---- | ---- | ------- | --------------------------------- |
-| Linear Off Temperature | 20 -- 50 | 0.5  | C    | 25.0    | Temperature below which fans stop |
-| Linear T1              | 20 -- 50 | 0.5  | C    | 30.0    | Lower temperature setpoint        |
-| Linear T2              | 20 -- 50 | 0.5  | C    | 50.0    | Upper temperature setpoint        |
-| Linear Fan Percent 1   | 0 -- 100 | 1    | %    | 30      | Fan speed at T1                   |
-| Linear Fan Percent 2   | 0 -- 100 | 1    | %    | 100     | Fan speed at T2 and above         |
+| Linear Off Temperature | 20 to 50 | 0.5  | C    | 25.0    | Temperature below which fans stop |
+| Linear T1              | 20 to 50 | 0.5  | C    | 30.0    | Lower temperature setpoint        |
+| Linear T2              | 20 to 50 | 0.5  | C    | 50.0    | Upper temperature setpoint        |
+| Linear Fan Percent 1   | 0 to 100 | 1    | %    | 30      | Fan speed at T1                   |
+| Linear Fan Percent 2   | 0 to 100 | 1    | %    | 100     | Fan speed at T2 and above         |
 
 ### Sensor Entities
 
@@ -184,10 +184,10 @@ This profile keeps fans off until 28 C, starts at a quiet 20%, and caps at 80% f
 The defaults work for a wide range of setups. Adjust only after observing behavior for a few hours.
 :::
 
-- **Adjust `t_off` based on ambient temperature** -- if your room is normally 24 C, setting `t_off` to 25 C means fans only spin when something is actively generating heat
-- **Set `fanpercent1` to your fans' minimum reliable speed** -- most fans need at least 20-30% PWM to start spinning consistently. Check the [troubleshooting guide](/getting-started/troubleshooting/) if fans stutter at low speeds.
-- **Use the HA number entities to fine-tune** -- all five parameters can be adjusted live from Home Assistant without reflashing
-- **Watch the Linear Output sensor** -- it shows the current calculated fan speed percentage, helpful for verifying your thresholds behave as expected
+- **Adjust `t_off` based on ambient temperature**: If your room is normally 24 C, setting `t_off` to 25 C means fans only spin when something is actively generating heat
+- **Set `fanpercent1` to your fans' minimum reliable speed**: Most fans need at least 20-30% PWM to start spinning consistently. Check the [troubleshooting guide](/getting-started/troubleshooting/) if fans stutter at low speeds.
+- **Use the HA number entities to fine-tune**: All five parameters can be adjusted live from Home Assistant without reflashing
+- **Watch the Linear Output sensor**: It shows the current calculated fan speed percentage, helpful for verifying your thresholds behave as expected
 
 ## Controlling From a Different Sensor
 

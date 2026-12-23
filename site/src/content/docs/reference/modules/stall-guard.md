@@ -11,11 +11,11 @@ Works with all hardware revisions (Rev 1.0 through Rev 3.3).
 
 ## Purpose
 
-The Stall Guard module detects when a fan is commanded to run but reports 0 RPM -- a stall condition caused by mechanical blockage, bearing failure, or insufficient starting voltage. When a stall is detected, the module progressively raises the fan's PWM output to attempt recovery and flags a persistent warning in Home Assistant so you know something went wrong.
+The Stall Guard module detects when a fan is commanded to run but reports 0 RPM, a stall condition caused by mechanical blockage, bearing failure, or insufficient starting voltage. When a stall is detected, the module progressively raises the fan's PWM output to attempt recovery and flags a persistent warning in Home Assistant so you know something went wrong.
 
 ## When to Use
 
-Use Stall Guard when fan reliability matters -- server cooling, network closets, or any unattended installation where a stuck fan could cause overheating. The module is passive until a problem occurs: it monitors RPM in the background and only intervenes when a fan stops spinning unexpectedly.
+Use Stall Guard when fan reliability matters: server cooling, network closets, or any unattended installation where a stuck fan could cause overheating. The module is passive until a problem occurs: it monitors RPM in the background and only intervenes when a fan stops spinning unexpectedly.
 
 :::caution
 Do **not** use Stall Guard together with [RPM PI Control](/reference/modules/rpm-pi-control/). RPM PI Control writes directly to PWM outputs, bypassing the fan entity that Stall Guard uses. If you need closed-loop RPM control, RPM PI Control already handles stall-like scenarios through its feedback loop.
@@ -27,7 +27,7 @@ See the [modules overview](/reference/modules/) for a comparison of all availabl
 
 Stall Guard cooperates with all temperature control modules ([Temperature PID](/reference/modules/temperature-pid/), [Temperature Linear](/reference/modules/temperature-linear/), [Temperature Curve](/reference/modules/temperature-curve/)) through a **safety floor** mechanism.
 
-When Stall Guard detects a stall and starts recovery, it sets a per-fan safety floor -- a minimum speed that temperature modules will not go below. This prevents the temperature module from fighting the stall recovery by lowering the fan speed back down.
+When Stall Guard detects a stall and starts recovery, it sets a per-fan safety floor, a minimum speed that temperature modules will not go below. This prevents the temperature module from fighting the stall recovery by lowering the fan speed back down.
 
 **How the safety floor works:**
 
@@ -36,12 +36,12 @@ When Stall Guard detects a stall and starts recovery, it sets a per-fan safety f
 3. Temperature module sees the safety floor (e.g., 45%) and uses the higher value
 4. Result: fan runs at 45%, the stall recovery value
 
-**When the fan is turned OFF** (either manually or because temperature dropped below the off threshold), the safety floor is ignored -- off always means off. On the next check, Stall Guard automatically clears the stall state and resets the floor for that fan. No manual clear needed.
+**When the fan is turned OFF** (either manually or because temperature dropped below the off threshold), the safety floor is ignored: off always means off. On the next check, Stall Guard automatically clears the stall state and resets the floor for that fan. No manual clear needed.
 
 You can also press **Clear Stall Warnings** at any time to manually reset all stall states and floors.
 
 :::tip
-The safety floor is defined in the hardware package, not in any module. This means it works automatically when you include both Stall Guard and a temperature module -- no extra configuration needed.
+The safety floor is defined in the hardware package, not in any module. This means it works automatically when you include both Stall Guard and a temperature module. No extra configuration needed.
 :::
 
 ## Configuration
@@ -98,7 +98,7 @@ One per fan. Shows `ON` (problem detected) when a stall is active, `OFF` when cl
 | Fan 3 Stall | `problem` | Stall detected on fan 3 |
 | Fan 4 Stall | `problem` | Stall detected on fan 4 |
 
-These are ideal triggers for Home Assistant automations -- send a notification when any stall sensor turns on.
+These are ideal triggers for Home Assistant automations, for example to send a notification when any stall sensor turns on.
 
 ### Text Sensors (4)
 
@@ -115,7 +115,7 @@ One per fan. Shows `"OK"` when clear, or a message like `"Fancontroller Fan 1 st
 
 | Entity | Description |
 |--------|-------------|
-| Clear Stall Warnings | Resets all stall flags, messages, and safety floors to OK. Does **not** change fan speed -- the fan continues at whatever speed recovery raised it to, but temperature modules can now lower it freely. |
+| Clear Stall Warnings | Resets all stall flags, messages, and safety floors to OK. Does **not** change fan speed: the fan continues at whatever speed recovery raised it to, but temperature modules can now lower it freely. |
 
 ### Number Entities (3)
 
@@ -226,7 +226,7 @@ The 8 non-diagnostic entities (the clear button, the three number entities, and 
 2. If a fan is commanded ON but reports RPM below `stall_guard_min_rpm`, a grace counter starts
 3. After `stall_guard_grace_ticks` consecutive low-RPM readings, the module declares a stall and immediately begins recovery
 4. On that tick and every tick thereafter, it raises the fan speed by `stall_guard_step_pct` percent (capped at 100%) and sets the safety floor to that value
-5. The stall warning **persists even if the fan recovers** -- this is intentional so you investigate the cause
+5. The stall warning **persists even if the fan recovers**. This is intentional so you investigate the cause
 6. If the fan is turned **OFF**, the stall state and safety floor **auto-clear** for that fan
 7. Press **Clear Stall Warnings** in Home Assistant to manually reset all fans
 
@@ -266,7 +266,7 @@ After flashing, disable Fan 3 and Fan 4 stall guard switches and set Step % to 2
 
 ### Combined with Temperature Linear
 
-Stall Guard works cooperatively with any temperature module (except RPM PI Control). The temperature module controls fan speed based on temperature, while Stall Guard monitors for stalls and sets a safety floor during recovery. No extra configuration needed -- include both and they coordinate automatically:
+Stall Guard works cooperatively with any temperature module (except RPM PI Control). The temperature module controls fan speed based on temperature, while Stall Guard monitors for stalls and sets a safety floor during recovery. No extra configuration needed: include both and they coordinate automatically:
 
 ```yaml
 packages:
@@ -296,10 +296,10 @@ During normal operation, Temperature Linear has full control. If a fan stalls, S
 
 ## Tips
 
-1. **Disable unused fans** -- disable the Fan X Stall Guard switch in Home Assistant for fan ports with nothing connected, otherwise you'll get false stall warnings
-2. **Tune the grace period** -- the effective grace period is `interval × ticks`. The default of 5s × 2 = 10 seconds prevents false triggers during normal speed changes. Increase for fans that spin down slowly
-3. **Watch the text sensors** -- the stall message shows the current recovery speed percentage, which tells you how far the module had to raise the fan to attempt recovery
-4. **Create HA automations** -- use the binary sensors as triggers for notifications (e.g., send a push notification when `Fan 1 Stall` turns on)
-5. **Clear warnings after investigating** -- the warnings are intentionally persistent. After you've checked the fan, press Clear Stall Warnings to reset
-6. **Adjust step size for your fans** -- adjust the Stall Guard Step % number entity in Home Assistant to 2 or higher for fans that need a bigger kick to start spinning
-7. **Set a minimum RPM for airflow** -- some fans spin at very low RPM (100-150) without actually moving air. Set the Stall Guard Min RPM entity to 200 in Home Assistant to treat these as stalled and trigger recovery to a useful speed
+1. **Disable unused fans**: Disable the Fan X Stall Guard switch in Home Assistant for fan ports with nothing connected, otherwise you'll get false stall warnings
+2. **Tune the grace period**: The effective grace period is `interval × ticks`. The default of 5s × 2 = 10 seconds prevents false triggers during normal speed changes. Increase for fans that spin down slowly
+3. **Watch the text sensors**: The stall message shows the current recovery speed percentage, which tells you how far the module had to raise the fan to attempt recovery
+4. **Create HA automations**: Use the binary sensors as triggers for notifications (e.g., send a push notification when `Fan 1 Stall` turns on)
+5. **Clear warnings after investigating**: The warnings are intentionally persistent. After you've checked the fan, press Clear Stall Warnings to reset
+6. **Adjust step size for your fans**: Adjust the Stall Guard Step % number entity in Home Assistant to 2 or higher for fans that need a bigger kick to start spinning
+7. **Set a minimum RPM for airflow**: Some fans spin at very low RPM (100-150) without actually moving air. Set the Stall Guard Min RPM entity to 200 in Home Assistant to treat these as stalled and trigger recovery to a useful speed

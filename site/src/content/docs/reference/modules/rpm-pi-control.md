@@ -15,7 +15,7 @@ The RPM PI Control module provides closed-loop RPM regulation that maintains exa
 
 ## When to Use
 
-Use RPM PI control when precise RPM targets matter -- server cooling with specific airflow requirements, noise management at exact speed limits, or testing fans at defined operating points. This module can be combined with any temperature module: the temperature module sets the desired speed, and RPM PI ensures the fans actually reach it.
+Use RPM PI control when precise RPM targets matter: server cooling with specific airflow requirements, noise management at exact speed limits, or testing fans at defined operating points. This module can be combined with any temperature module: the temperature module sets the desired speed, and RPM PI ensures the fans actually reach it.
 
 See the [modules overview](/reference/modules/) for a comparison of all available modules.
 
@@ -36,20 +36,20 @@ Parameters like integral limit, deadband, PWM minimum, and setpoint change thres
 
 ### Numbers (10)
 
-These number entities are adjustable at runtime through Home Assistant -- no reflashing needed. The first six control the PI algorithm behavior, while the last four set per-fan target speeds.
+These number entities are adjustable at runtime through Home Assistant. No reflashing needed. The first six control the PI algorithm behavior, while the last four set per-fan target speeds.
 
 | Entity | Range | Step | Unit | Description |
 |--------|-------|------|------|-------------|
-| PI Kp | 0--1000 | 1 | -- | Proportional gain (UI-scaled) |
-| PI Ki | 0--100 | 1 | -- | Integral gain (UI-scaled) |
-| PI Integral Limit | 0.1--1.0 | 0.1 | -- | Anti-windup clamp for I-term |
-| PWM Minimum | 0--50 | 1 | % | Minimum PWM when target RPM > 0 |
-| PI Deadband | 0--100 | 1 | RPM | Error tolerance (no correction inside this range) |
-| PI Setpoint Change Threshold | 0--1000 | 50 | RPM | RPM change that resets I-term |
-| Fan 1 Target RPM | 0--4000 | 10 | RPM | Target speed for fan 1 |
-| Fan 2 Target RPM | 0--4000 | 10 | RPM | Target speed for fan 2 |
-| Fan 3 Target RPM | 0--4000 | 10 | RPM | Target speed for fan 3 |
-| Fan 4 Target RPM | 0--4000 | 10 | RPM | Target speed for fan 4 |
+| PI Kp | 0 to 1000 | 1 | - | Proportional gain (UI-scaled) |
+| PI Ki | 0 to 100 | 1 | - | Integral gain (UI-scaled) |
+| PI Integral Limit | 0.1 to 1.0 | 0.1 | - | Anti-windup clamp for I-term |
+| PWM Minimum | 0 to 50 | 1 | % | Minimum PWM when target RPM > 0 |
+| PI Deadband | 0 to 100 | 1 | RPM | Error tolerance (no correction inside this range) |
+| PI Setpoint Change Threshold | 0 to 1000 | 50 | RPM | RPM change that resets I-term |
+| Fan 1 Target RPM | 0 to 4000 | 10 | RPM | Target speed for fan 1 |
+| Fan 2 Target RPM | 0 to 4000 | 10 | RPM | Target speed for fan 2 |
+| Fan 3 Target RPM | 0 to 4000 | 10 | RPM | Target speed for fan 3 |
+| Fan 4 Target RPM | 0 to 4000 | 10 | RPM | Target speed for fan 4 |
 
 ### Sensors (16)
 
@@ -57,10 +57,10 @@ Each fan exposes four diagnostic sensors for monitoring the control loop in real
 
 | Entity | Unit | Description |
 |--------|------|-------------|
-| Fan 1--4 Error | RPM | Difference between target and actual RPM |
-| Fan 1--4 P-Term | % | Proportional contribution to output |
-| Fan 1--4 I-Term | % | Integral contribution to output |
-| Fan 1--4 PWM Output | % | Final PWM duty cycle sent to fan |
+| Fan 1 to 4 Error | RPM | Difference between target and actual RPM |
+| Fan 1 to 4 P-Term | % | Proportional contribution to output |
+| Fan 1 to 4 I-Term | % | Integral contribution to output |
+| Fan 1 to 4 PWM Output | % | Final PWM duty cycle sent to fan |
 
 ### Switches (4)
 
@@ -281,10 +281,10 @@ The PI gains displayed in Home Assistant are scaled by **100,000** relative to t
 
 | Parameter | UI Range | Internal Range |
 |-----------|----------|----------------|
-| Kp | 0--1000 | 0--0.01 |
-| Ki | 0--100 | 0--0.001 |
+| Kp | 0 to 1000 | 0 to 0.01 |
+| Ki | 0 to 100 | 0 to 0.001 |
 
-**Recommended starting values:** kp 30--50, ki 5--10 (UI-scaled).
+**Recommended starting values:** kp 30 to 50, ki 5 to 10 (UI-scaled).
 
 ## Control Loop Features
 
@@ -325,10 +325,10 @@ Repeat for `fan2_speed`, `fan3_speed`, and `fan4_speed` as needed. A window size
 
 ## Tuning Tips
 
-1. **Start with defaults** -- kp=50, ki=10 (UI-scaled) work well for most 4-pin PWM fans
-2. **Monitor the debug sensors** -- the 16 diagnostic sensors in Home Assistant show exactly what the control loop is doing (error, P-term, I-term, PWM output per fan)
-3. **Adjust kp for response speed** -- increase kp for faster response to RPM changes, decrease if you see oscillation
-4. **Adjust ki for steady-state accuracy** -- increase ki to eliminate persistent RPM offset, decrease if you see overshoot or slow oscillation
+1. **Start with defaults**: kp=50, ki=10 (UI-scaled) work well for most 4-pin PWM fans
+2. **Monitor the debug sensors**: The 16 diagnostic sensors in Home Assistant show exactly what the control loop is doing (error, P-term, I-term, PWM output per fan)
+3. **Adjust kp for response speed**: Increase kp for faster response to RPM changes, decrease if you see oscillation
+4. **Adjust ki for steady-state accuracy**: Increase ki to eliminate persistent RPM offset, decrease if you see overshoot or slow oscillation
 5. **Use the Reset PI Integrators button** if the control loop gets stuck or after making large parameter changes
-6. **Set a sensible deadband** -- 5--20 RPM prevents unnecessary micro-adjustments without sacrificing accuracy
-7. **Enable one fan at a time** when first tuning -- this lets you isolate behavior without all four fans interacting
+6. **Set a sensible deadband**: 5 to 20 RPM prevents unnecessary micro-adjustments without sacrificing accuracy
+7. **Enable one fan at a time** when first tuning. This lets you isolate behavior without all four fans interacting
