@@ -11,6 +11,10 @@
 #        wifi_ssid: "YourNetworkName"
 #        wifi_password: "YourPassword"
 #   3. Flash it over USB the first time. Later updates can go over WiFi.
+#   4. The board starts locked. Hold BOOT for 3 s while it runs, release, open
+#      http://<board-ip>/ and set the admin password under Status. From then
+#      on log in as "admin" with that password. Holding BOOT for 10 s deletes
+#      the password again. Details: /reference/modules/web-only/
 #
 # How it works:
 #   The temperature curve module does not care what it measures. The line
@@ -81,6 +85,17 @@ packages:
           curve_speed4: "75.0"
           curve_temp5: "80.0"
           curve_speed5: "100.0"
+  # Web UI with login, claim on the BOOT button and groups for the hardware
+  # entities. Also locks ESPHome OTA with the admin password.
+  web_only: github://zeroflow/wifi-fancontroller/modules/web_only.yaml@main
+  # Puts the curve entities into one web UI group, named for humidity here.
+  temperature_curve_web:
+    url: https://github.com/zeroflow/wifi-fancontroller
+    ref: main
+    files:
+      - path: modules/web/temperature_curve.yaml
+        vars:
+          temperature_curve_web_group: "Humidity Curve"
 
 esphome:
   name: humidity-fancontroller
@@ -100,9 +115,7 @@ logger:
 # is nothing for the API to connect to. See /reference/standalone/ for the
 # alternative (set reboot_timeout: 0s) if you keep api: for other reasons.
 
-# Enable OTA updates
-ota:
-  - platform: esphome
+# ESPHome OTA comes from modules/web_only.yaml, locked with the admin password.
 
 # WiFi configuration
 wifi:
@@ -120,97 +133,17 @@ captive_portal:
 # Home Assistant required. See /reference/standalone/ for the walkthrough.
 improv_serial:
 
-# Security: web_server serves plain, unauthenticated HTTP on port 80.
-#   - Trusted LAN only. Do not forward this port through your router.
-#   - Never expose it to the internet.
-#   - If your network is shared, set auth: -- see /reference/web-server/
-#     for the walkthrough.
-web_server:
-  version: 3
-  local: true
-  sorting_groups:
-    - id: grp_humidity_curve
-      name: "Humidity Curve"
-      sorting_weight: 100
-
-number:
-  - id: !extend curve_temp1
-    web_server:
-      sorting_group_id: grp_humidity_curve
-      sorting_weight: 10
-  - id: !extend curve_speed1
-    web_server:
-      sorting_group_id: grp_humidity_curve
-      sorting_weight: 20
-  - id: !extend curve_temp2
-    web_server:
-      sorting_group_id: grp_humidity_curve
-      sorting_weight: 30
-  - id: !extend curve_speed2
-    web_server:
-      sorting_group_id: grp_humidity_curve
-      sorting_weight: 40
-  - id: !extend curve_temp3
-    web_server:
-      sorting_group_id: grp_humidity_curve
-      sorting_weight: 50
-  - id: !extend curve_speed3
-    web_server:
-      sorting_group_id: grp_humidity_curve
-      sorting_weight: 60
-  - id: !extend curve_temp4
-    web_server:
-      sorting_group_id: grp_humidity_curve
-      sorting_weight: 70
-  - id: !extend curve_speed4
-    web_server:
-      sorting_group_id: grp_humidity_curve
-      sorting_weight: 80
-  - id: !extend curve_temp5
-    web_server:
-      sorting_group_id: grp_humidity_curve
-      sorting_weight: 90
-  - id: !extend curve_speed5
-    web_server:
-      sorting_group_id: grp_humidity_curve
-      sorting_weight: 100
-
-sensor:
-  - id: !extend curve_output_value
-    web_server:
-      sorting_group_id: grp_humidity_curve
-      sorting_weight: 110
-
-switch:
-  - id: !extend auto_control_fan1
-    web_server:
-      sorting_group_id: grp_humidity_curve
-      sorting_weight: 120
-  - id: !extend auto_control_fan2
-    web_server:
-      sorting_group_id: grp_humidity_curve
-      sorting_weight: 130
-  - id: !extend auto_control_fan3
-    web_server:
-      sorting_group_id: grp_humidity_curve
-      sorting_weight: 140
-  - id: !extend auto_control_fan4
-    web_server:
-      sorting_group_id: grp_humidity_curve
-      sorting_weight: 150
-
-binary_sensor:
-  - id: !extend curve_config_warning_sensor
-    web_server:
-      sorting_group_id: grp_humidity_curve
-      sorting_weight: 900
+# No web_server: block. modules/web_only.yaml provides it (version 3,
+# local: true, log: false, Digest login), and the overlay above groups the
+# curve. Keep the board on a trusted LAN and never forward port 80 through
+# your router.
 
 # The temperature curve module adds four preset buttons that load ready-made
 # TEMPERATURE curves (points between 15 and 55). In this humidity setup one
 # press would replace the humidity curve with temperature values and make the
 # fans behave unexpectedly, so these lines remove the buttons from this device.
 # !remove works on the module's top-level ids even though the module is loaded
-# from GitHub. The buttons are not part of the web UI group.
+# from GitHub.
 button:
   - id: !remove curve_preset_silent
   - id: !remove curve_preset_balanced

@@ -26,11 +26,18 @@ Examples showing additional features and modules:
 
 1. Copy one of the example files to your ESPHome configuration directory
 2. Rename it to match your device (e.g., `my-fancontroller.yaml`)
-3. Create a `secrets.yaml` file with your WiFi credentials:
+3. Create a `secrets.yaml` file with your WiFi credentials and an API encryption key:
    ```yaml
    wifi_ssid: "Your WiFi SSID"
    wifi_password: "Your WiFi Password"
+   api_key: "Your 32-byte base64 key"
    ```
+
+   The `api_key` encrypts the Home Assistant API. The examples' OTA entry reuses the
+   same key through `encryption: {}`, so there is no separate OTA password. Generate a
+   key with `openssl rand -base64 32` (or use the random key shown on the ESPHome
+   native API documentation page). Home Assistant asks for this key when you add the
+   device. The standalone examples have no `api:` block and do not need it.
 4. Customize the configuration to your needs
 5. Flash to your device using ESPHome
 

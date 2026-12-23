@@ -1,0 +1,527 @@
+# Web Only Module
+#
+# Turns a controller into a device that is operated through its built-in web
+# UI only, without Home Assistant. It adds:
+#   - web_server v3, served from the board (local: true, works without
+#     internet), without the log panel (log: false)
+#   - HTTP Digest login, so the password never crosses the network in a
+#     reversible form
+#   - a claim gesture on the BOOT button that lets the owner set the admin
+#     password on the device itself, so a published image needs no built-in
+#     password
+#   - the same password on ESPHome OTA, so nobody else in the network can
+#     flash the board
+#   - named web UI groups for the hardware entities: Fans, Sensors, Status
+#
+# Do not combine it with api:. A Web Only build has no Home Assistant API on
+# purpose, which also removes the API as a way around the password. There is no
+# web upload (ota: platform: web_server) either. Updates come from the update
+# entity or from ESPHome OTA with the admin password.
+#
+# Access states
+#   Locked:   no admin password stored. The web UI and ESPHome OTA use a random
+#             password made fresh on every boot that is never shown or logged,
+#             so no login works. This is the state after the first flash.
+#   Claim:    the web UI is open without login for ${claim_window}, so the
+#             owner can set the admin password. ESPHome OTA stays locked.
+#   Secured:  the admin password is stored. Log in with user "admin" and that
+#             password. ESPHome OTA accepts the same password.
+#
+# BOOT button (press while the board runs, NOT while plugging in: BOOT held at
+# power-on starts the flashing mode, the board then looks dead. Unplug and plug
+# in again, nothing is lost):
+#   short press        nothing happens
+#   hold 3 s           the status LED turns solid amber. Release now: the
+#                      claim window opens.
+#   hold 10 s          reset: the admin password is deleted and the board is
+#                      locked again. WiFi and fan settings stay.
+# The gesture is evaluated on release and at 10 s, so a reset never opens a
+# claim window first.
+#
+# Status LED (colours on Rev 3.1+ and 4.0; Rev 3.0 shows the same blinks in
+# its single colour; Rev 1.0 and 2.0 blink their status LED as noted):
+#   solid amber        held 3 s, release to open the claim window
+#   amber blinking     claim window open          (1.0/2.0: slow blink)
+#   green, 3 blinks    admin password saved       (1.0/2.0: blinking stops)
+#   white, 5 blinks    password reset             (1.0/2.0: 2.5 s fast blink)
+# Afterwards the LED shows the WiFi state again (green connected, red not).
+# Only the board status LED is used, never the fan LEDs, so rpm_status_leds,
+# usr_buttons and usr_buttons_mode keep working unchanged.
+#
+# Setting the password: hold BOOT 3 s and release, open http://<board-ip>/,
+# type the new password (8 to 64 characters) into "Admin password" in the
+# Status group. The claim window closes and the browser asks for a login. The
+# field always reads empty; the password is never shown again. Outside the
+# claim window the field ignores any input, and "Access" in the Status group
+# shows "Password input ignored: claim window closed" for 10 s. The value is written to flash
+# right away. If power is lost before that write finished, the board comes
+# back locked, never open; hold BOOT 3 s and set it again.
+#
+# WiFi: this module sets no wifi: options. The Web Only images have no
+# fallback access point and no captive portal, because an open hotspot would
+# let anyone in radio range change the WiFi credentials without a login. They
+# take WiFi credentials over USB only (Improv, via the flash button on the
+# product site). Your own config decides for itself; leave out ap: and
+# captive_portal: for the same protection.
+#
+# Not covered: there is no delay or lockout after failed logins, neither for
+# the web UI nor for ESPHome OTA. The password is sent in plain text once,
+# when it is set in the claim window; every login after that uses Digest.
+# Scripted clients: send the new password as a POST with a Content-Length
+# header (Content-Length: 0 is fine). Browsers always do. Without the header
+# ESPHome answers 411 and logs the whole request URL, password included, on
+# the USB log.
+#
+# Debugging: without api: and with log: false there is no network log. Connect
+# USB and run "esphome logs <config> --device /dev/ttyACM0" (or use the
+# browser-based ESPHome Web logger).
+#
+# Groups for module entities: include the matching overlay from modules/web/,
+# for example modules/web/temperature_curve.yaml next to the module. Entities
+# defined under a nested id (such as the HDC1080 temperature and humidity)
+# cannot be moved into a group and show up in the default list.
+#
+# Requires a hardware package with btn_boot (all hardware-rev-*.yaml) and the
+# board status LED status_led. Works on Arduino and ESP-IDF builds.
+#
+# Implementation note: the runtime web credentials use the internal
+# WebServerBase::set_auth_username/set_auth_password API, which only stores
+# pointers. The values below under auth: are placeholders that exist so the
+# auth code is compiled in; the on_boot handler replaces them before the web
+# server starts. static_asserts in web_only_apply_auth fail every compile
+# (CI and ./test-examples.sh --compile) if those signatures change in a new
+# ESPHome release. The HIL test checks the behavior on real hardware.
+#
+# Usage:
+#   packages:
+#     web_only:
+#       url: https://github.com/zeroflow/wifi-fancontroller
+#       ref: main
+#       files:
+#         - path: modules/web_only.yaml
+#           vars:
+#             claim_window: "5min"
+# Local use (no github:// required): see /reference/standalone/
+#
+substitutions:
+  claim_window: "5min"
+
+esphome:
+  on_boot:
+    # After the template texts restored their values (800), before WiFi
+    # (250), the web server (249) and ESPHome OTA (200) start.
+    - priority: 700
+      then:
+        - script.execute:
+            id: web_only_apply_auth
+            new_lock: true
+        - script.execute: web_only_renew_lock
+
+web_server:
+  version: 3
+  local: true
+  log: false
+  auth:
+    type: digest
+    # Placeholders, replaced at boot (see the implementation note above).
+    username: admin
+    password: "placeholder-replaced-at-boot"
+  sorting_groups:
+    - id: grp_fans
+      name: "Fans"
+      sorting_weight: 10
+    - id: grp_sensors
+      name: "Sensors"
+      sorting_weight: 20
+    - id: grp_status
+      name: "Status"
+      sorting_weight: 900
+
+ota:
+  - platform: esphome
+    id: web_only_ota
+    # Empty here so the runtime password path is compiled in. An empty password
+    # would mean "no password"; web_only_apply_auth always sets a real one
+    # before OTA starts.
+    password: ""
+
+globals:
+  - id: web_only_claim_open
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+  # 0 = below 3 s, 1 = held 3 s (claim on release), 2 = reset done at 10 s
+  - id: web_only_hold_stage
+    type: int
+    restore_value: no
+    initial_value: '0'
+  # LED pattern: 0 idle (WiFi handlers own the LED), 1 hint, 2 claim window,
+  # 3 password saved, 4 reset, 5 restore the WiFi colour
+  - id: web_only_led_pattern
+    type: int
+    restore_value: no
+    initial_value: '0'
+  - id: web_only_led_tick
+    type: int
+    restore_value: no
+    initial_value: '0'
+
+text:
+  # Stored admin password. Internal, so it is never part of the web UI or the
+  # event stream. Mode password keeps it out of even the verbose log.
+  - platform: template
+    id: web_only_password_store
+    internal: true
+    mode: password
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+    min_length: 0
+    max_length: 64
+
+  # Visible input. It never publishes a state, so it always reads empty.
+  - platform: template
+    id: web_only_password_input
+    name: "Admin password"
+    icon: "mdi:form-textbox-password"
+    entity_category: config
+    mode: password
+    optimistic: false
+    min_length: 8
+    max_length: 64
+    web_server:
+      sorting_group_id: grp_status
+      sorting_weight: 10
+    set_action:
+      - if:
+          condition:
+            lambda: 'return id(web_only_claim_open) && x.size() >= 8;'
+          then:
+            - script.stop: web_only_claim_window
+            - lambda: |-
+                id(web_only_password_store).make_call().set_value(x).perform();
+                // Write now instead of within the next 60 s flash interval.
+                global_preferences->sync();
+                id(web_only_claim_open) = false;
+            - script.execute:
+                id: web_only_apply_auth
+                new_lock: false
+            - lambda: |-
+                id(web_only_led_tick) = 0;
+                id(web_only_led_pattern) = 3;
+            - logger.log:
+                level: INFO
+                format: "Admin password saved, claim window closed"
+          else:
+            - logger.log:
+                level: WARN
+                format: "Admin password input ignored: the claim window is closed"
+            - script.execute: web_only_access_ignored
+
+# Shows the access state in the Status group, so a rejected password input
+# is visible in the browser and not only on the USB log.
+text_sensor:
+  - platform: template
+    id: web_only_access
+    name: "Access"
+    icon: "mdi:shield-lock-outline"
+    entity_category: diagnostic
+    update_interval: never
+    web_server:
+      sorting_group_id: grp_status
+      sorting_weight: 5
+
+binary_sensor:
+  - id: !extend btn_boot
+    filters:
+      - delayed_on_off: 50ms
+    on_press:
+      - lambda: 'id(web_only_hold_stage) = 0;'
+      - script.execute: web_only_hold
+    on_release:
+      - script.stop: web_only_hold
+      - if:
+          condition:
+            lambda: 'return id(web_only_hold_stage) == 1;'
+          then:
+            - script.execute: web_only_claim_window
+      - lambda: 'id(web_only_hold_stage) = 0;'
+
+  # Hardware entities into the groups
+  - id: !extend btn_usr1
+    web_server:
+      sorting_group_id: grp_status
+      sorting_weight: 20
+  - id: !extend btn_usr2
+    web_server:
+      sorting_group_id: grp_status
+      sorting_weight: 30
+  - id: !extend btn_usr3
+    web_server:
+      sorting_group_id: grp_status
+      sorting_weight: 40
+
+fan:
+  - id: !extend fan1
+    web_server:
+      sorting_group_id: grp_fans
+      sorting_weight: 10
+  - id: !extend fan2
+    web_server:
+      sorting_group_id: grp_fans
+      sorting_weight: 20
+  - id: !extend fan3
+    web_server:
+      sorting_group_id: grp_fans
+      sorting_weight: 30
+  - id: !extend fan4
+    web_server:
+      sorting_group_id: grp_fans
+      sorting_weight: 40
+
+sensor:
+  - id: !extend fan1_speed
+    web_server:
+      sorting_group_id: grp_sensors
+      sorting_weight: 10
+  - id: !extend fan2_speed
+    web_server:
+      sorting_group_id: grp_sensors
+      sorting_weight: 20
+  - id: !extend fan3_speed
+    web_server:
+      sorting_group_id: grp_sensors
+      sorting_weight: 30
+  - id: !extend fan4_speed
+    web_server:
+      sorting_group_id: grp_sensors
+      sorting_weight: 40
+
+script:
+  # Applies the access state to the web server and to ESPHome OTA.
+  # new_lock: make a new random lock password.
+  - id: web_only_apply_auth
+    mode: queued
+    parameters:
+      new_lock: bool
+    then:
+      - lambda: |-
+          // Compatibility check: these are internal ESPHome APIs. The build
+          // fails here if a new ESPHome release changes their signatures.
+          using WebServerBase = std::remove_pointer_t<decltype(web_server_base::global_web_server_base)>;
+          using OtaComponent = std::remove_pointer_t<decltype(id(web_only_ota))>;
+          static_assert(std::is_same_v<decltype(&WebServerBase::set_auth_username),
+                                       void (WebServerBase::*)(const char *)>,
+                        "web_only: WebServerBase::set_auth_username changed, review modules/web_only.yaml");
+          static_assert(std::is_same_v<decltype(&WebServerBase::set_auth_password),
+                                       void (WebServerBase::*)(const char *)>,
+                        "web_only: WebServerBase::set_auth_password changed, review modules/web_only.yaml");
+          static_assert(std::is_same_v<decltype(&OtaComponent::set_auth_password),
+                                       void (OtaComponent::*)(const std::string &)>,
+                        "web_only: ESPHomeOTAComponent::set_auth_password changed, review modules/web_only.yaml");
+
+          // The web server keeps only pointers, so both buffers are static
+          // and live for the whole runtime. Never point it at a temporary.
+          static char lock_pw[33] = {0};
+          static char admin_pw[65] = {0};
+          if (new_lock || lock_pw[0] == '\0') {
+            uint8_t raw[16];
+            random_bytes(raw, sizeof(raw));
+            for (size_t i = 0; i < sizeof(raw); i++)
+              snprintf(&lock_pw[i * 2], 3, "%02x", raw[i]);
+          }
+          const std::string &stored = id(web_only_password_store).state;
+          const char *pw = lock_pw;
+          if (!stored.empty()) {
+            if (strncmp(admin_pw, stored.c_str(), sizeof(admin_pw)) != 0) {
+              strncpy(admin_pw, stored.c_str(), sizeof(admin_pw) - 1);
+              admin_pw[sizeof(admin_pw) - 1] = '\0';
+            }
+            pw = admin_pw;
+          } else {
+            memset(admin_pw, 0, sizeof(admin_pw));
+          }
+          // OTA: never empty, never the open claim state
+          id(web_only_ota)->set_auth_password(std::string(pw));
+          auto *ws = web_server_base::global_web_server_base;
+          if (id(web_only_claim_open)) {
+            // A null username switches the check off: open without login
+            ws->set_auth_username(nullptr);
+          } else {
+            ws->set_auth_password(pw);
+            ws->set_auth_username("admin");
+          }
+          ESP_LOGI("web_only", "Access: %s",
+                   id(web_only_claim_open) ? "claim window open"
+                   : stored.empty()        ? "locked, no admin password set"
+                                           : "secured with the admin password");
+          id(web_only_access).publish_state(id(web_only_claim_open) ? "Claim window open"
+                                            : stored.empty()        ? "Locked"
+                                                                    : "Secured");
+
+  # A password input outside the claim window: show it on the Access sensor
+  # for 10 s, then the access state again.
+  - id: web_only_access_ignored
+    mode: restart
+    then:
+      - lambda: 'id(web_only_access).publish_state("Password input ignored: claim window closed");'
+      - delay: 10s
+      - script.execute:
+          id: web_only_apply_auth
+          new_lock: false
+
+  # Once the radio is on, the hardware RNG delivers true random numbers.
+  # Renew the lock password made at boot: after 10 s, when the WiFi component
+  # has had the radio on for scanning or the fallback AP, whether a connection
+  # comes up or not, and again on the first connection. (wifi on_connect takes
+  # only one automation, and the hardware packages already use it.)
+  - id: web_only_renew_lock
+    then:
+      - delay: 10s
+      - script.execute:
+          id: web_only_apply_auth
+          new_lock: true
+      - wait_until:
+          condition:
+            wifi.connected:
+      - script.execute:
+          id: web_only_apply_auth
+          new_lock: true
+
+  # Hold detection, started on press and stopped on release
+  - id: web_only_hold
+    mode: restart
+    then:
+      - delay: 3s
+      - lambda: |-
+          id(web_only_hold_stage) = 1;
+          id(web_only_led_tick) = 0;
+          id(web_only_led_pattern) = 1;
+      - delay: 7s
+      - lambda: 'id(web_only_hold_stage) = 2;'
+      - script.execute: web_only_reset
+
+  - id: web_only_claim_window
+    mode: restart
+    then:
+      - lambda: |-
+          id(web_only_claim_open) = true;
+          id(web_only_led_tick) = 0;
+          id(web_only_led_pattern) = 2;
+      - script.execute:
+          id: web_only_apply_auth
+          new_lock: false
+      - logger.log:
+          level: INFO
+          format: "Claim window open for ${claim_window}"
+      - delay: ${claim_window}
+      - lambda: |-
+          id(web_only_claim_open) = false;
+          id(web_only_led_tick) = 0;
+          id(web_only_led_pattern) = 5;
+      - script.execute:
+          id: web_only_apply_auth
+          new_lock: false
+      - logger.log:
+          level: INFO
+          format: "Claim window expired"
+
+  - id: web_only_reset
+    then:
+      - script.stop: web_only_claim_window
+      - lambda: |-
+          id(web_only_claim_open) = false;
+          id(web_only_password_store).make_call().set_value("").perform();
+          global_preferences->sync();
+          id(web_only_led_tick) = 0;
+          id(web_only_led_pattern) = 4;
+      - script.execute:
+          id: web_only_apply_auth
+          new_lock: true
+      - logger.log:
+          level: INFO
+          format: "Admin password reset, board locked"
+
+# LED patterns on the board status LED. Rev 3.0 and newer have a light with
+# the id status_led. Rev 1.0 and 2.0 use the status_led component instead,
+# which ESPHome announces with USE_STATUS_LED; it only knows a slow (warning)
+# and a fast (error) blink.
+interval:
+  - interval: 250ms
+    then:
+      - lambda: |-
+          int pattern = id(web_only_led_pattern);
+          if (pattern == 0)
+            return;
+          int tick = id(web_only_led_tick)++;
+          bool done = false;
+          #ifdef USE_STATUS_LED
+          // The flags are set on the OTA component; the status LED shows the
+          // state of the whole application.
+          auto *flag = id(web_only_ota);
+          switch (pattern) {
+            case 1:
+            case 2:
+              if (tick == 0) flag->status_set_warning();
+              break;
+            case 4:
+              if (tick == 0) { flag->status_clear_warning(); flag->status_set_error(); }
+              done = tick >= 9;
+              break;
+            default:
+              done = true;
+          }
+          if (done) {
+            flag->status_clear_warning();
+            flag->status_clear_error();
+          }
+          #else
+          // The generated global behind id(status_led). Written without id()
+          // because ESPHome checks id() references before the preprocessor
+          // runs, and Rev 1.0 and 2.0 have no light with that id.
+          auto *led = status_led;
+          bool rgb = led->get_traits().supports_color_capability(light::ColorCapability::RGB);
+          auto paint = [&](bool on, float r, float g, float b) {
+            auto call = on ? led->turn_on() : led->turn_off();
+            call.set_transition_length(0);
+            if (on) {
+              if (rgb) call.set_rgb(r, g, b);
+              call.set_brightness(1.0);
+              call.set_effect("none");
+            }
+            call.perform();
+          };
+          switch (pattern) {
+            case 1:  // solid amber
+              if (tick == 0) paint(true, 1.0, 0.45, 0.0);
+              break;
+            case 2:  // amber blinking, 250 ms
+              paint(tick % 2 == 0, 1.0, 0.45, 0.0);
+              break;
+            case 3:  // green, 3 blinks of 500 ms
+              if (tick % 2 == 0) paint(tick % 4 == 0, 0.0, 1.0, 0.0);
+              done = tick >= 11;
+              break;
+            case 4:  // white, 5 blinks of 250 ms
+              paint(tick % 2 == 0, 1.0, 1.0, 1.0);
+              done = tick >= 9;
+              break;
+            default:
+              done = true;
+          }
+          if (done) {
+            // Same colours the WiFi handlers of the hardware packages use
+            bool wifi_ok = wifi::global_wifi_component->is_connected();
+            auto call = led->turn_on();
+            call.set_transition_length(0);
+            call.set_effect("none");
+            if (rgb) {
+              if (wifi_ok) call.set_rgb(0.0, 1.0, 0.0);
+              else call.set_rgb(1.0, 0.0, 0.0);
+            }
+            call.set_brightness(wifi_ok ? 0.1 : 0.25);
+            call.perform();
+          }
+          #endif
+          if (done)
+            id(web_only_led_pattern) = 0;
