@@ -9,7 +9,7 @@ sidebar:
 import FlashButton from '../../../../components/FlashButton.astro';
 import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
-The Rev 3.x series is the latest generation of the WiFi Fan Controller. All 3.1, 3.2, and 3.3 boards share identical firmware and pinout -- differences between sub-revisions are hardware-only improvements.
+The Rev 3.x series is the latest generation of the WiFi Fan Controller. All 3.1, 3.2, and 3.3 boards share identical firmware and pinout. Differences between sub-revisions are hardware-only improvements.
 
 Key features over Rev 3.0: RGB status LEDs (SK6805) for board status and per-fan visual feedback.
 
@@ -74,7 +74,7 @@ Add this to your ESPHome config to import the hardware package for your board re
 - **MCU:** ESP32S2-Mini-2
 - **Board platform:** esp32-s2-saola-1
 - **Power:** external 12V DC SELV supply, not included (5.5x2.1mm barrel jack, centre positive, 12V DC ±5%)
-- **Max total input current:** 2.5A (set by the DC barrel jack -- applies to the sum of all fans plus board electronics, not per fan header; size your supply to the combined draw of the fans you connect). See [Safety and Compliance](/reference/compliance/).
+- **Max total input current:** 2.5A (set by the DC barrel jack; applies to the sum of all fans plus board electronics, not per fan header). Size your supply to the combined draw of the fans you connect. See [Safety and Compliance](/reference/compliance/).
 - **Flashing:** USB-C port
 - **Fan outputs:** 4x PWM headers with signal buffering
 - **Status LEDs:** SK6805 RGB LEDs for board status and each fan connector
@@ -246,16 +246,16 @@ The board offers an SMD expansion port on the back.
 
 ### Basic Setup
 
-- **[Rev 3.3 Basic](https://github.com/zeroflow/wifi-fancontroller/blob/main/examples/basic-rev-3.3.yaml)** -- Minimal setup with 4 fans
-- **[Rev 3.2 Basic](https://github.com/zeroflow/wifi-fancontroller/blob/main/examples/basic-rev-3.2.yaml)** -- Minimal setup with 4 fans
-- **[Rev 3.1 Basic](https://github.com/zeroflow/wifi-fancontroller/blob/main/examples/basic-rev-3.1.yaml)** -- Minimal setup with 4 fans
+- **[Rev 3.3 Basic](https://github.com/zeroflow/wifi-fancontroller/blob/main/examples/basic-rev-3.3.yaml)**: Minimal setup with 4 fans
+- **[Rev 3.2 Basic](https://github.com/zeroflow/wifi-fancontroller/blob/main/examples/basic-rev-3.2.yaml)**: Minimal setup with 4 fans
+- **[Rev 3.1 Basic](https://github.com/zeroflow/wifi-fancontroller/blob/main/examples/basic-rev-3.1.yaml)**: Minimal setup with 4 fans
 
 ### Advanced Features
 
-- **[RGB Status LEDs](https://github.com/zeroflow/wifi-fancontroller/blob/main/examples/with-rgb-status-leds-rev-3.1.yaml)** -- Visual fan speed feedback with color-coded LEDs (red=slow, green=fast)
-- **[RPM PI Control](https://github.com/zeroflow/wifi-fancontroller/blob/main/examples/with-rpm-pi-control-rev-3.1.yaml)** -- Closed-loop RPM regulation per fan
-- **[Temperature Control (Linear/PID)](https://github.com/zeroflow/wifi-fancontroller/blob/main/examples/with-temperature-control-rev-3.1.yaml)** -- Automatic fan speed adjustment based on temperature
-- **[Temperature Curve](https://github.com/zeroflow/wifi-fancontroller/blob/main/examples/with-temperature-curve-rev-3.1.yaml)** -- Flexible 5-point temperature curve with linear interpolation
+- **[RGB Status LEDs](https://github.com/zeroflow/wifi-fancontroller/blob/main/examples/with-rgb-status-leds-rev-3.1.yaml)**: Visual fan speed feedback with color-coded LEDs (red=slow, green=fast)
+- **[RPM PI Control](https://github.com/zeroflow/wifi-fancontroller/blob/main/examples/with-rpm-pi-control-rev-3.1.yaml)**: Closed-loop RPM regulation per fan
+- **[Temperature Control (Linear/PID)](https://github.com/zeroflow/wifi-fancontroller/blob/main/examples/with-temperature-control-rev-3.1.yaml)**: Automatic fan speed adjustment based on temperature
+- **[Temperature Curve](https://github.com/zeroflow/wifi-fancontroller/blob/main/examples/with-temperature-curve-rev-3.1.yaml)**: Flexible 5-point temperature curve with linear interpolation
 
 For all available examples, see the [examples directory](https://github.com/zeroflow/wifi-fancontroller/tree/main/examples).
 

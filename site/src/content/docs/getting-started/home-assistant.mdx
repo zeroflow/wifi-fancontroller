@@ -16,11 +16,11 @@ After adoption, the following entities appear in Home Assistant:
 
 | Entity | HA Domain | Description |
 |--------|-----------|-------------|
-| Fan 1--4 | `fan` | PWM speed control (0--100%) |
+| Fan 1 to 4 | `fan` | PWM speed control (0 to 100%) |
 | Temperature | `sensor` | Ambient temperature from HDC1080 sensor |
 | Humidity | `sensor` | Ambient humidity from HDC1080 sensor |
-| Fan 1--4 RPM | `sensor` | Tachometer readings (RPM) |
-| Button USR1--3 | `binary_sensor` | Physical buttons on the board |
+| Fan 1 to 4 RPM | `sensor` | Tachometer readings (RPM) |
+| Button USR1 to USR3 | `binary_sensor` | Physical buttons on the board |
 
 <Aside type="note" title="RGB LEDs (Rev 3.x only)">
 Rev 3.x boards have 5 RGB LEDs (1 status + 4 per-fan) but they are marked as **internal** by default and won't appear in Home Assistant. To expose them, override `internal: false` on the light entities in your custom ESPHome config:
