@@ -20,7 +20,7 @@ esphome:
     # Home Assistant offers an update only when this number goes up. It must
     # equal the release tag without the leading "v": publish-firmware.yml
     # checks that before it builds.
-    version: "2026.11.0"
+    version: "2026.12.0"
 
 dashboard_import:
   package_import_url: github://zeroflow/wifi-fancontroller/fancontroller-rev1.0-esp32.yaml@main
