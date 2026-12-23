@@ -11,6 +11,9 @@ export default defineConfig({
     // them in the built HTML. Quotes, ellipses and backticks keep the
     // smartypants defaults; German quotation marks are deferred.
     smartypants: { dashes: false },
+    // Keep this explicit: Astro 6.4 dropped the default, and the @astrojs/mdx 5
+    // that Starlight 0.38 brings in then renders every table in .mdx as text.
+    gfm: true,
   },
   redirects: {
     '/rev-1-0': '/reference/hardware/rev-1-0/',
