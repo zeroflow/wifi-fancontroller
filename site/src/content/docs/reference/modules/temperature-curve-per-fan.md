@@ -71,9 +71,15 @@ To run Fan 2 at **60% at 30 C**:
 
 Read each pair as “at this temperature, run this fan at this percentage.” Between adjacent points the speed changes smoothly: 22 C / 30% and 28 C / 60% give 45% at 25 C. Below the first temperature, the first speed applies; above the last temperature, the last speed applies.
 
-Keep the five temperatures increasing. Runtime sorting handles out-of-order points, and each fan has a **Curve Configuration Warning** diagnostic. Invalid sensor readings or non-finite curve values hold that fan's previous command until valid readings return.
+Keep the five temperatures increasing. Runtime sorting handles out-of-order points, and each fan has a **Curve Configuration Warning** diagnostic.
 
 Editing an automatic curve selects **Custom** and applies the change immediately. Editing rules in **Manual** leaves the current speed alone; select **Custom** when ready to use them. Selecting a preset later replaces that fan's edited rules.
+
+### When the sensor stops reporting
+
+If the temperature sensor gives no valid reading, every fan with an active curve keeps its last speed for 60 seconds. After that it runs at `curve_failsafe_speed` (default **100%**) until a reading returns, and the curve then takes over again. The safety floor and physical overrides still apply. Fans in **Manual** keep the speed you set.
+
+Right after boot there is no last speed to hold, so fans with an active curve start at the failsafe speed until the first reading is used. With the onboard HDC1080 that takes up to about 10 seconds.
 
 ## Saved state and variables
 
@@ -82,10 +88,11 @@ Each fan's selector is its only persisted mode setting. The selector and all ten
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `temperature_sensor_id` | `fancontroller_temperature` | Sensor used by all four curves |
+| `curve_failsafe_speed` | `100.0` | Speed in percent for fans with an active curve once the sensor has given no valid reading for 60 seconds |
 | `fanN_curve_temp1` through `fanN_curve_temp5` | 20, 25, 30, 40, 50 | Initial temperatures in C, for fan N = 1–4 |
 | `fanN_curve_speed1` through `fanN_curve_speed5` | 0, 25, 50, 75, 100 | Initial speeds in percent |
 
-These substitutions set initial values only; restored number settings take precedence. A named preset overwrites those settings when selected. Temperature controls accept 0–60 C in 0.5 C steps, and speed controls accept 0–100% in 1% steps.
+The `fanN_curve_*` substitutions set initial values only; restored number settings take precedence. A named preset overwrites those settings when selected. Temperature controls accept 0–60 C in 0.5 C steps, and speed controls accept 0–100% in 1% steps.
 
 ```yaml
 substitutions:

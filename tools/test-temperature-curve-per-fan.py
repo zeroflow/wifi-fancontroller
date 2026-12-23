@@ -61,7 +61,10 @@ def check_behavior(config):
     boot = [a["lambda"] for item in config["esphome"]["on_boot"]
             for a in item["then"] if "lambda" in a]
     source = ['#include <cassert>', '#include <cmath>', '#include <string>',
-              '#include <array>', '#include <limits>', '#define id(x) x', '''
+              '#include <array>', '#include <limits>', '#include <cstdint>', '#define id(x) x', '''
+static uint32_t now_ms = 5000; static uint32_t millis() { return now_ms; }
+static int warnings = 0;
+#define ESP_LOGW(...) (warnings++)
 struct Number;
 struct NumberCall { Number *number; float value; void set_value(float x) { value=x; } void perform(); };
 struct Number { float state; void (*changed)() = nullptr; NumberCall make_call() { return {this,state}; } };
@@ -81,7 +84,10 @@ struct Profile { int fan; std::string state="Manual", saved="Manual";
 void ProfileCall::perform() { choose(profile->fan,option); profile->publish_state(option); profile->saved=option; }
 struct Script { void (*apply)(); void execute() { apply(); } };
 Number fancontroller_temperature{30};
+bool per_fan_sensor_seen=false, per_fan_sensor_failsafe=false; uint32_t per_fan_sensor_lost_at=0;
+void check_sensor(); Script per_fan_check_sensor{check_sensor};
 ''']
+    source.extend(['void check_sensor() {', scripts["per_fan_check_sensor"]["then"][0]["lambda"], '}'])
     own = []
     for i in range(1, 5):
         source.extend([f'Profile fan{i}_profile{{{i}}}; Fan fan{i};',
@@ -169,8 +175,32 @@ pick(fan1_profile,"Balanced"); fancontroller_temperature.state=-5; tick(); asser
 fancontroller_temperature.state=100; tick(); assert(fan1.speed==100);
 edit(fan1_curve_temp2,20); fancontroller_temperature.state=20; tick(); assert(!fan1.state);
 fancontroller_temperature.state=30; tick(); assert(fan1.speed==50 && fan1_curve_warning);
-fancontroller_temperature.state=std::numeric_limits<float>::quiet_NaN(); tick(); assert(fan1.speed==50);
-fancontroller_temperature.state=std::numeric_limits<float>::infinity(); tick(); assert(fan1.speed==50);
+// Sensor lost: hold for 60 s, then failsafe on curve-controlled fans only.
+const float lost=std::numeric_limits<float>::quiet_NaN();
+pick(fan2_profile,"Silent"); assert(fan2.speed==30);
+pick(fan3_profile,"Manual"); write=fan3.turn_on(); write.set_speed(43); write.perform();
+usr_override_fan4=true; write=fan4.turn_on(); write.set_speed(20); write.perform();
+warnings=0; fancontroller_temperature.state=lost; tick(); assert(fan1.speed==50 && fan2.speed==30);
+fancontroller_temperature.state=std::numeric_limits<float>::infinity(); now_ms+=59999; tick();
+assert(fan1.speed==50 && fan2.speed==30 && warnings==1);
+now_ms+=1; tick(); tick(); assert(fan1.speed==100 && fan2.speed==100 && warnings==2);
+assert(fan3.speed==43 && fan4.speed==20);
+// Failsafe is reapplied, survives a millis() wrap and covers a profile selected late.
+fan1.turn_off().perform(); now_ms+=4294907296u; tick(); assert(fan1.state && fan1.speed==100);
+pick(fan3_profile,"Silent"); assert(fan3.speed==100);
+usr_override_fan4=false; tick(); assert(fan4.speed==100);
+// The first valid reading returns every fan to its curve and rearms the hold.
+fancontroller_temperature.state=30; tick(); assert(fan1.speed==50 && fan2.speed==30 && fan3.speed==30 && warnings==3);
+fancontroller_temperature.state=lost; tick(); assert(fan1.speed==50);
+fancontroller_temperature.state=30; tick(); now_ms+=60000;
+fancontroller_temperature.state=lost; tick(); assert(fan1.speed==50);
+fancontroller_temperature.state=30; tick();
+// Boot without any reading: failsafe at once, Manual stays untouched.
+pick(fan2_profile,"Manual"); fan1.turn_off().perform(); fan2.turn_off().perform();
+fan1_profile_ready=fan2_profile_ready=false; per_fan_sensor_seen=per_fan_sensor_failsafe=false; per_fan_sensor_lost_at=0;
+fancontroller_temperature.state=lost; boot1(); boot2(); tick();
+assert(fan1.state && fan1.speed==100 && !fan2.state);
+fancontroller_temperature.state=30; tick(); assert(fan1.speed==50 && !fan2.state);
 fancontroller_temperature.state=30; edit(fan1_curve_speed3,std::numeric_limits<float>::quiet_NaN());
 assert(fan1.speed==50 && fan1_curve_warning);
 }
@@ -180,7 +210,7 @@ assert(fan1.speed==50 && fan1_curve_warning);
         path.write_text('\n'.join(source))
         subprocess.run(['c++', '-std=c++17', str(path), '-o', str(binary)], check=True)
         subprocess.run([str(binary)], check=True)
-    print("PASS device lambdas: all 16 presets, isolation, Custom/Manual, boot restoration, pause/resume, external writes, overrides, floors and invalid inputs")
+    print("PASS device lambdas: all 16 presets, isolation, Custom/Manual, boot restoration, pause/resume, external writes, overrides, floors, sensor failsafe and invalid inputs")
 
 
 
@@ -196,6 +226,7 @@ def check_integrations():
   fallback: !include ../../modules/fallback_mode.yaml
 substitutions:
   temperature_sensor_id: cabinet_temperature
+  curve_failsafe_speed: "80"
 sensor:
   - platform: template
     id: cabinet_temperature
@@ -206,6 +237,7 @@ sensor:
         for i in range(1, 5):
             code = scripts[f"fan{i}_apply_profile"]["then"][0]["lambda"]
             assert "id(cabinet_temperature).state" in code
+            assert "failsafe_speed_pct = 80;" in code
         assert "fan1_profile" in keyed(config, "select")
         # A stock adopted build can still opt into the original linear
         # controller without colliding with profiles injected by firmware.

@@ -20,9 +20,18 @@ esp32:
     type: arduino
 
 logger:
+
+# Encrypted API connection to Home Assistant
 api:
+  encryption:
+    key: !secret api_key
+
+# Enable OTA updates
 ota:
   - platform: esphome
+    # Empty block: OTA reuses the api encryption key, no separate password
+    encryption: {}
+
 wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password

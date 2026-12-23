@@ -307,12 +307,30 @@ script:
   - id: fan${fan}_apply_profile
     then:
       - lambda: |-
-          if (!id(fan${fan}_profile_ready) ||
-              id(fan${fan}_profile).current_option() == "Manual" ||
+          if (!id(fan${fan}_profile_ready)) return;
+          id(per_fan_check_sensor).execute();
+          if (id(fan${fan}_profile).current_option() == "Manual" ||
               id(usr_override_fan${fan})) return;
           id(fan${fan}_curve_warning) = false;
+          // Shared by the curve and the failsafe, so the safety floor covers both.
+          auto apply_speed = [](float effective) {
+            const float floor = id(fan${fan}_safety_floor);
+            if (effective > 0.0f && effective < floor) effective = floor;
+            if (effective <= 0.0f) id(fan${fan}).turn_off().perform();
+            else {
+              auto call = id(fan${fan}).turn_on();
+              call.set_speed(effective);
+              call.perform();
+            }
+          };
           const float temperature = id(${temperature_sensor_id}).state;
-          if (!std::isfinite(temperature)) return;
+          if (!std::isfinite(temperature)) {
+            // Sensor lost: hold the last speed until per_fan_check_sensor
+            // reports the failsafe (60 s, or at once without any reading).
+            const float failsafe_speed_pct = ${curve_failsafe_speed};
+            if (id(per_fan_sensor_failsafe)) apply_speed(failsafe_speed_pct);
+            return;
+          }
           struct Point { float temp; float speed; };
           Point points[5] = {
             {id(fan${fan}_curve_temp1).state, id(fan${fan}_curve_speed1).state},
@@ -349,14 +367,7 @@ script:
               }
             }
           }
-          const float floor = id(fan${fan}_safety_floor);
-          if (effective > 0.0f && effective < floor) effective = floor;
-          if (effective <= 0.0f) id(fan${fan}).turn_off().perform();
-          else {
-            auto call = id(fan${fan}).turn_on();
-            call.set_speed(effective);
-            call.perform();
-          }
+          apply_speed(effective);
 
 binary_sensor:
   - platform: template
