@@ -29,6 +29,7 @@ getting-started/first-setup.mdx: strict
 getting-started/home-assistant.mdx: strict
 getting-started/index.mdx: moderate
 getting-started/troubleshooting.md: strict
+getting-started/web-only.mdx: strict
 index.mdx: free
 reference/compliance.md: strict
 reference/datasheet.md: moderate
@@ -41,6 +42,7 @@ reference/hardware/rev-3-x.mdx: moderate
 reference/index.md: moderate
 reference/modules/fallback-mode.md: moderate
 reference/modules/index.md: moderate
+reference/modules/onboard-rgb.md: moderate
 reference/modules/rpm-pi-control.md: moderate
 reference/modules/rpm-status-leds.md: moderate
 reference/modules/stall-guard.md: moderate
@@ -52,6 +54,7 @@ reference/modules/temperature-linear.md: moderate
 reference/modules/temperature-pid.md: moderate
 reference/modules/usr-buttons-mode.md: moderate
 reference/modules/usr-buttons.md: moderate
+reference/modules/web-only.md: moderate
 reference/qwiic/combining.md: moderate
 reference/qwiic/examples/bme680-bsec2.md: moderate
 reference/qwiic/examples/bme680.md: moderate

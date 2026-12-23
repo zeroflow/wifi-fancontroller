@@ -14,12 +14,15 @@
 DocsEN.Dashes:
   - getting-started/first-setup.mdx
   - getting-started/index.mdx
+  - getting-started/web-only.mdx
   - reference/compliance.md
   - reference/datasheet.md
   - reference/index.md
   - reference/modules/fallback-mode.md
+  - reference/modules/onboard-rgb.md
   - reference/modules/temperature-curve-triple-independent.md
   - reference/modules/usr-buttons-mode.md
+  - reference/modules/web-only.md
   - reference/qwiic/examples/bme680-bsec2.md
   - reference/qwiic/examples/bme680.md
   - reference/qwiic/examples/ds2484.md
@@ -27,6 +30,7 @@ DocsEN.Dashes:
   - reference/qwiic/examples/ssd1306.md
   - reference/qwiic/index.md
   - reference/standalone.mdx
+  - reference/web-server.mdx
 
 DocsDE.Dashes:
   - de/getting-started/first-setup.mdx
