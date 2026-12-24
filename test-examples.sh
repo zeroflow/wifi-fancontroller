@@ -101,6 +101,20 @@ if [ ! -f .test-build/secrets.yaml ]; then
   echo 'wifi_password: "dummy-password"' >> .test-build/secrets.yaml
 fi
 
+# "Only if missing" is not enough on its own: tools/localize-examples.py copies
+# the repo-root secrets.yaml over .test-build/secrets.yaml on every run, and a
+# local bench file can predate api_key. The examples encrypt the API with
+# !secret api_key, so append a dummy key when the copied file lacks one.
+# 32 bytes, base64 of "dummy-api-key-for-ci-not-secret!".
+if ! grep -qE '^api_key:' .test-build/secrets.yaml; then
+  echo "Appending a dummy api_key to .test-build/secrets.yaml (validation only, never flash an image built from .test-build)"
+  {
+    echo ""
+    echo '# Dummy API key for validation only, not a secret'
+    echo 'api_key: "ZHVtbXktYXBpLWtleS1mb3ItY2ktbm90LXNlY3JldCE="'
+  } >> .test-build/secrets.yaml
+fi
+
 # Step 3: build the list of configs to test. Board configs first, so the two
 # cold per-chip-family builds happen at the top and the example sweep that
 # follows runs warm (19-RESEARCH.md O-06).

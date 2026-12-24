@@ -56,8 +56,19 @@ A silently mis-transformed config would test the wrong thing, which is worse
 than no test at all, so this tool never falls back to passing a line through
 when it was expected to match.
 
+Board configs. The fancontroller-rev*.yaml files in the repo root reference
+the same repository over github://...@main. Validated as they are, a pull
+request that adds a module and includes it from a board config fails until the
+module is on main. --boards writes localized copies to .test-build/boards/,
+two levels below the root, so their includes start with ../../. A factory
+config includes its base config as a sibling (core: !include
+fancontroller-rev3.3-esp32s2.yaml); that sibling is localized into the same
+directory, so such an include passes through unchanged. Any other include
+without the prefix is still a fatal error.
+
 Usage:
     python3 tools/localize-examples.py              generate .test-build/
+    python3 tools/localize-examples.py --boards     generate .test-build/boards/
     python3 tools/localize-examples.py --emit-map   print the JSON path map
     python3 tools/localize-examples.py --self-test  run the built-in fixtures
 """
@@ -72,6 +83,8 @@ import sys
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXAMPLES_DIR = os.path.join(REPO_ROOT, "examples")
 BUILD_DIR = os.path.join(REPO_ROOT, ".test-build")
+BOARDS_DIR = os.path.join(BUILD_DIR, "boards")
+BOARD_GLOB_RE = re.compile(r"^fancontroller-rev.*\.yaml$")
 
 # The only repository these examples may reference. A package pointing anywhere
 # else cannot be localized against this working tree, so it is a fatal error.
@@ -124,11 +137,13 @@ def indent_of(line):
     return len(line) - len(line.lstrip(" "))
 
 
-def localize(text, path):
-    """Transform one example.
+def localize(text, path, prefix="../", siblings=frozenset()):
+    """Transform one example (or, with prefix "../../" and siblings, one board config).
 
     Returns a tuple of the rewritten text and the sorted list of repo-relative
-    paths the example references.
+    paths the example references. siblings are file names that are localized
+    into the same output directory, so an include of one of them without the
+    prefix passes through unchanged.
     """
     lines = text.split("\n")
     out = []
@@ -161,7 +176,7 @@ def localize(text, path):
             if indent_of(stripped) == 0:
                 break
 
-            emitted, consumed, ref = transform_package(lines, i, path)
+            emitted, consumed, ref = transform_package(lines, i, path, prefix, siblings)
             out.extend(emitted)
             refs.append(ref)
             i += consumed
@@ -169,7 +184,16 @@ def localize(text, path):
     return "\n".join(out), sorted(set(refs))
 
 
-def transform_package(lines, i, path):
+def local_ref(include_path, prefix, siblings):
+    """The repo-relative path of an already-local include, or None when it resolves differently in the output."""
+    if include_path.startswith(prefix):
+        return include_path[len(prefix):]
+    if include_path in siblings:
+        return include_path
+    return None
+
+
+def transform_package(lines, i, path, prefix="../", siblings=frozenset()):
     """Transform a single package entry starting at line index i.
 
     Returns the emitted lines, how many source lines were consumed, and the
@@ -190,23 +214,23 @@ def transform_package(lines, i, path):
                 "package points at %s/%s, expected %s/%s"
                 % (owner, repo, EXPECTED_OWNER, EXPECTED_REPO),
             )
-        return ["%s%s: !include ../%s" % (pad, key, ref_path)], 1, ref_path
+        return ["%s%s: !include %s%s" % (pad, key, prefix, ref_path)], 1, ref_path
 
     # Form D, already-local single-line passthrough.
     match = ALREADY_LOCAL_INCLUDE_RE.match(stripped)
     if match:
         _pad, key, include_path = match.groups()
-        if not include_path.startswith("../"):
+        ref_path = local_ref(include_path, prefix, siblings)
+        if ref_path is None:
             raise LocalizeError(
                 path,
                 i + 1,
                 stripped,
                 "already-local include %r for package %r does not start "
-                "with ../; examples/ and .test-build/ only resolve a "
-                "relative include identically when it is ../-relative"
-                % (include_path, key),
+                "with %s; the source and the output directory only resolve a "
+                "relative include identically when it is %s-relative"
+                % (include_path, key, prefix, prefix),
             )
-        ref_path = include_path[len("../"):]
         return [raw], 1, ref_path
 
     # Form D, already-local mapping passthrough (file: + vars:).
@@ -228,17 +252,17 @@ def transform_package(lines, i, path):
             file_match = ALREADY_LOCAL_FILE_RE.match(sub)
             if file_match and ref_path is None:
                 file_path = file_match.group(1)
-                if not file_path.startswith("../"):
+                ref_path = local_ref(file_path, prefix, siblings)
+                if ref_path is None:
                     raise LocalizeError(
                         path,
                         j + 1,
                         sub,
                         "already-local include %r for package %r does not "
-                        "start with ../; examples/ and .test-build/ only "
-                        "resolve a relative include identically when it is "
-                        "../-relative" % (file_path, key),
+                        "start with %s; the source and the output directory "
+                        "only resolve a relative include identically when it "
+                        "is %s-relative" % (file_path, key, prefix, prefix),
                     )
-                ref_path = file_path[len("../"):]
             j += 1
         if ref_path is None:
             raise LocalizeError(
@@ -381,7 +405,7 @@ def transform_package(lines, i, path):
     # two are always populated together. Checking both keeps that invariant
     # explicit instead of implied.
     if not vars_lines or vars_indent is None:
-        return ["%s%s: !include ../%s" % (pad, key, ref_path)], consumed, ref_path
+        return ["%s%s: !include %s%s" % (pad, key, prefix, ref_path)], consumed, ref_path
 
     # Form C keeps the vars, dedented to sit one level under the package key.
     target_indent = key_indent + 2
@@ -389,7 +413,7 @@ def transform_package(lines, i, path):
 
     emitted = [
         "%s%s: !include" % (pad, key),
-        "%sfile: ../%s" % (" " * target_indent, ref_path),
+        "%sfile: %s%s" % (" " * target_indent, prefix, ref_path),
     ]
     for var_line in vars_lines:
         current = indent_of(var_line)
@@ -519,6 +543,33 @@ def generate():
     print("generated %d configs in %s" % (count, relative(BUILD_DIR)))
 
 
+def board_files():
+    return sorted(f for f in os.listdir(REPO_ROOT) if BOARD_GLOB_RE.match(f))
+
+
+def generate_boards():
+    """Localized copies of the root board configs in .test-build/boards/, for validating a pull request."""
+    os.makedirs(BOARDS_DIR, exist_ok=True)
+    for stale in os.listdir(BOARDS_DIR):
+        if stale.endswith(".yaml") and stale != "secrets.yaml":
+            os.remove(os.path.join(BOARDS_DIR, stale))
+
+    names = board_files()
+    siblings = frozenset(names)
+    for name in names:
+        with open(os.path.join(REPO_ROOT, name), "r", encoding="utf-8") as handle:
+            text = handle.read()
+        out, _refs = localize(text, name, prefix="../../", siblings=siblings)
+        with open(os.path.join(BOARDS_DIR, name), "w", encoding="utf-8") as handle:
+            handle.write(out)
+
+    secrets = os.path.join(REPO_ROOT, "secrets.yaml")
+    if os.path.isfile(secrets):
+        shutil.copyfile(secrets, os.path.join(BOARDS_DIR, "secrets.yaml"))
+
+    print("generated %d board configs in %s" % (len(names), relative(BOARDS_DIR)))
+
+
 SELF_TEST_GOOD = """\
 packages:
   # a comment
@@ -618,8 +669,45 @@ SELF_TEST_BAD = [
 ]
 
 
+SELF_TEST_BOARD = """\
+packages:
+  core: !include fancontroller-rev9.9-test.yaml
+  hardware: github://zeroflow/wifi-fancontroller/hardware-rev-3.3.yaml@main
+  rgb:
+    url: https://github.com/zeroflow/wifi-fancontroller
+    ref: main
+    files:
+      - path: modules/onboard_rgb.yaml
+        vars:
+          temp_low: "20"
+"""
+
+SELF_TEST_BOARD_EXPECTED = """\
+packages:
+  core: !include fancontroller-rev9.9-test.yaml
+  hardware: !include ../../hardware-rev-3.3.yaml
+  rgb: !include
+    file: ../../modules/onboard_rgb.yaml
+    vars:
+      temp_low: "20"
+"""
+
+
 def self_test():
     failures = []
+
+    board_siblings = frozenset(["fancontroller-rev9.9-test.yaml"])
+    got, _refs = localize(SELF_TEST_BOARD, "self-test-board", prefix="../../", siblings=board_siblings)
+    if got != SELF_TEST_BOARD_EXPECTED:
+        failures.append("board fixture mismatch\n--- got ---\n%s\n--- want ---\n%s" % (got, SELF_TEST_BOARD_EXPECTED))
+    else:
+        print("ok: board fixture, sibling include passes through, prefix ../../")
+    try:
+        localize("packages:\n  core: !include other.yaml\n", "self-test-board", prefix="../../", siblings=board_siblings)
+    except LocalizeError as err:
+        print("ok: board include of a non-sibling rejected: %s" % err.reason)
+    else:
+        failures.append("board include of a non-sibling was accepted, expected a hard fail")
 
     got, refs = localize(SELF_TEST_GOOD, "self-test")
     if got != SELF_TEST_GOOD_EXPECTED:
@@ -678,6 +766,9 @@ def main(argv):
     explicit = [a for a in args if not a.startswith("--")]
 
     try:
+        if "--boards" in args:
+            generate_boards()
+            return 0
         if "--emit-map" in args:
             print(json.dumps(build_map(explicit), indent=None, sort_keys=True))
             return 0

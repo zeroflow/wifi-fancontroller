@@ -34,11 +34,18 @@ These configs try the alternative network modes of the ESP32-C6 on Rev 4.0 devel
 
 1. Copy one of the example files to your ESPHome configuration directory
 2. Rename it to match your device (e.g., `my-fancontroller.yaml`)
-3. Create a `secrets.yaml` file with your WiFi credentials:
+3. Create a `secrets.yaml` file with your WiFi credentials and an API encryption key:
    ```yaml
    wifi_ssid: "Your WiFi SSID"
    wifi_password: "Your WiFi Password"
+   api_key: "Your 32-byte base64 key"
    ```
+
+   The `api_key` encrypts the Home Assistant API. The examples' OTA entry reuses the
+   same key through `encryption: {}`, so there is no separate OTA password. Generate a
+   key with `openssl rand -base64 32` (or use the random key shown on the ESPHome
+   native API documentation page). Home Assistant asks for this key when you add the
+   device. The standalone examples have no `api:` block and do not need it.
 4. Customize the configuration to your needs
 5. Flash to your device using ESPHome
 
@@ -71,3 +78,12 @@ For initial device flashing, use the factory images instead:
 - `fancontroller-rev3.1-esp32s2.factory.yaml`
 
 Factory images include additional provisioning features like improv_serial and are meant for first-time setup.
+
+### Independent profiles per fan
+
+[`with-temperature-curve-per-fan-rev-3.3.yaml`](with-temperature-curve-per-fan-rev-3.3.yaml)
+adds the optional per-fan curve module on Rev 3.3. Each fan has its own Manual,
+Silent, Balanced, Aggressive, Server, or Custom selector and five editable rules.
+Select Manual before setting a fixed speed or holding a fan off. Use one
+temperature-control module per configuration. The [Rev 1.0 example](with-temperature-curve-per-fan-rev-1.0.yaml)
+provides the same controls on an ESP32 board.

@@ -1,0 +1,350 @@
+# Onboard RGB Module
+#
+# Lets you choose at runtime what the four onboard fan LEDs show:
+#   Off          LEDs off, the module leaves them alone afterwards
+#   Temperature  all four LEDs in one colour from the control temperature:
+#                blue at temp_low, through green and yellow, red at temp_high
+#   RPM          each LED from the RPM of its own fan: red when stopped,
+#                through yellow, green at "RGB Full RPM" and above
+# "RGB Brightness" (0 to 100 %) dims the LEDs in Temperature and RPM mode.
+# The choice, "RGB Full RPM" and "RGB Brightness" are stored and survive
+# reboots and updates. A fresh board starts in RPM mode with 2500 RPM as
+# 100 % and 50 % brightness.
+#
+# Do not combine with rpm_status_leds: both write the same LEDs.
+# The board status LED is never touched. While usr_buttons or usr_buttons_mode
+# use the fan LEDs (global auto_led_override), this module leaves them alone.
+#
+# Usage:
+#   packages:
+#     onboard_rgb:
+#       url: https://github.com/zeroflow/wifi-fancontroller
+#       ref: main
+#       files:
+#         - path: modules/onboard_rgb.yaml
+#           vars:
+#             full_rpm: "2000"         # initial "RGB Full RPM" (default: 2500)
+#             temp_low: "25.0f"        # blue end of the temperature range
+#             temp_high: "45.0f"       # red end of the temperature range
+# Local use (no github:// required): see /reference/standalone/
+#
+# Configuration Variables:
+#   - full_rpm:              Initial value of "RGB Full RPM" (default: 2500)
+#   - brightness:            Initial "RGB Brightness" in % (default: 50)
+#   - update_interval:       LED update frequency (default: 1s)
+#   - temperature_sensor_id: Sensor for Temperature mode
+#                            (default: fancontroller_temperature)
+#   - temp_low / temp_high:  Ends of the temperature range as a C++ float
+#                            expression (default: "20.0f" / "50.0f"). Can read
+#                            other entities, for example the lowest and highest
+#                            point of modules/temperature_curve.yaml:
+#                            temp_low: "std::min({id(curve_temp1).state, id(curve_temp2).state, id(curve_temp3).state, id(curve_temp4).state, id(curve_temp5).state})"
+#   - fan1_led_enabled ... fan4_led_enabled: drive this LED (default: true)
+#
+# The web UI group "Onboard RGB" comes from modules/web/onboard_rgb.yaml.
+# Written out per LED without YAML anchors on purpose.
+
+substitutions:
+  full_rpm: "2500"
+  brightness: "50"
+  update_interval: "1s"
+  temperature_sensor_id: fancontroller_temperature
+  temp_low: "20.0f"
+  temp_high: "50.0f"
+  fan1_led_enabled: "true"
+  fan2_led_enabled: "true"
+  fan3_led_enabled: "true"
+  fan4_led_enabled: "true"
+
+select:
+  - platform: template
+    name: "Onboard RGB"
+    id: onboard_rgb_mode
+    icon: mdi:led-on
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    options:
+      - "Off"
+      - "Temperature"
+      - "RPM"
+    initial_option: "RPM"
+    on_value:
+      then:
+        - lambda: |-
+            // Off: switch the LEDs off once, then leave them alone.
+            if (i != 0 || id(auto_led_override)) return;
+            if (${fan1_led_enabled}) {
+              auto call = id(fan1_led).turn_off();
+              call.set_transition_length(0);
+              call.perform();
+            }
+            if (${fan2_led_enabled}) {
+              auto call = id(fan2_led).turn_off();
+              call.set_transition_length(0);
+              call.perform();
+            }
+            if (${fan3_led_enabled}) {
+              auto call = id(fan3_led).turn_off();
+              call.set_transition_length(0);
+              call.perform();
+            }
+            if (${fan4_led_enabled}) {
+              auto call = id(fan4_led).turn_off();
+              call.set_transition_length(0);
+              call.perform();
+            }
+
+number:
+  - platform: template
+    name: "RGB Full RPM"
+    id: onboard_rgb_full_rpm
+    icon: mdi:speedometer
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_value: ${full_rpm}
+    min_value: 300
+    max_value: 10000
+    step: 100
+    unit_of_measurement: "RPM"
+    mode: box
+
+  - platform: template
+    name: "RGB Brightness"
+    id: onboard_rgb_brightness
+    icon: mdi:brightness-6
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_value: ${brightness}
+    min_value: 0
+    max_value: 100
+    step: 5
+    unit_of_measurement: "%"
+    mode: slider
+
+interval:
+  - id: onboard_rgb_interval
+    interval: ${update_interval}
+    then:
+      # Fan 1 LED
+      - if:
+          condition:
+            lambda: 'return ${fan1_led_enabled};'
+          then:
+            - lambda: |-
+                if (id(auto_led_override)) return;
+                auto mode = id(onboard_rgb_mode).active_index();
+                if (!mode.has_value() || *mode == 0) return;  // Off
+                float r, g, b;
+                if (*mode == 1) {
+                  // Temperature: hue 240 (blue) at temp_low to 0 (red) at temp_high
+                  float t = id(${temperature_sensor_id}).state;
+                  if (isnan(t)) return;  // keep the last colour
+                  float lo = ${temp_low};
+                  float hi = ${temp_high};
+                  float f = (hi > lo) ? (t - lo) / (hi - lo) : 0.5f;
+                  if (f < 0.0f) f = 0.0f;
+                  if (f > 1.0f) f = 1.0f;
+                  float hue = (1.0f - f) * 240.0f;
+                  float h = hue / 60.0f;
+                  float x = 1.0f - fabsf(fmodf(h, 2.0f) - 1.0f);
+                  if (h < 1.0f)      { r = 1.0f; g = x;    b = 0.0f; }
+                  else if (h < 2.0f) { r = x;    g = 1.0f; b = 0.0f; }
+                  else if (h < 3.0f) { r = 0.0f; g = 1.0f; b = x;    }
+                  else               { r = 0.0f; g = x;    b = 1.0f; }
+                } else {
+                  // RPM: hue 0 (red, stopped) to 120 (green, full RPM), as rpm_status_leds
+                  float rpm = id(fan1_speed).state;
+                  if (isnan(rpm) || rpm < 0) rpm = 0;
+                  float full = id(onboard_rgb_full_rpm).state;
+                  if (isnan(full) || full <= 0) full = ${full_rpm};
+                  float f = rpm / full;
+                  if (f > 1.0f) f = 1.0f;
+                  float hue = f * 120.0f;
+                  r = (hue < 60.0f) ? 1.0f : (120.0f - hue) / 60.0f;
+                  g = (hue < 60.0f) ? hue / 60.0f : 1.0f;
+                  b = 0.0f;
+                }
+                float bri = id(onboard_rgb_brightness).state;
+                if (isnan(bri)) bri = ${brightness};
+                bri = bri / 100.0f;
+                if (bri <= 0.0f) {
+                  // 0 %: dark, the mode stays
+                  auto off = id(fan1_led).turn_off();
+                  off.set_transition_length(0);
+                  off.perform();
+                  return;
+                }
+                auto led = id(fan1_led).turn_on();
+                led.set_transition_length(0);
+                led.set_rgb(r, g, b);
+                led.set_brightness(bri);
+                led.set_effect("none");
+                led.perform();
+      # Fan 2 LED
+      - if:
+          condition:
+            lambda: 'return ${fan2_led_enabled};'
+          then:
+            - lambda: |-
+                if (id(auto_led_override)) return;
+                auto mode = id(onboard_rgb_mode).active_index();
+                if (!mode.has_value() || *mode == 0) return;  // Off
+                float r, g, b;
+                if (*mode == 1) {
+                  // Temperature: hue 240 (blue) at temp_low to 0 (red) at temp_high
+                  float t = id(${temperature_sensor_id}).state;
+                  if (isnan(t)) return;  // keep the last colour
+                  float lo = ${temp_low};
+                  float hi = ${temp_high};
+                  float f = (hi > lo) ? (t - lo) / (hi - lo) : 0.5f;
+                  if (f < 0.0f) f = 0.0f;
+                  if (f > 1.0f) f = 1.0f;
+                  float hue = (1.0f - f) * 240.0f;
+                  float h = hue / 60.0f;
+                  float x = 1.0f - fabsf(fmodf(h, 2.0f) - 1.0f);
+                  if (h < 1.0f)      { r = 1.0f; g = x;    b = 0.0f; }
+                  else if (h < 2.0f) { r = x;    g = 1.0f; b = 0.0f; }
+                  else if (h < 3.0f) { r = 0.0f; g = 1.0f; b = x;    }
+                  else               { r = 0.0f; g = x;    b = 1.0f; }
+                } else {
+                  // RPM: hue 0 (red, stopped) to 120 (green, full RPM), as rpm_status_leds
+                  float rpm = id(fan2_speed).state;
+                  if (isnan(rpm) || rpm < 0) rpm = 0;
+                  float full = id(onboard_rgb_full_rpm).state;
+                  if (isnan(full) || full <= 0) full = ${full_rpm};
+                  float f = rpm / full;
+                  if (f > 1.0f) f = 1.0f;
+                  float hue = f * 120.0f;
+                  r = (hue < 60.0f) ? 1.0f : (120.0f - hue) / 60.0f;
+                  g = (hue < 60.0f) ? hue / 60.0f : 1.0f;
+                  b = 0.0f;
+                }
+                float bri = id(onboard_rgb_brightness).state;
+                if (isnan(bri)) bri = ${brightness};
+                bri = bri / 100.0f;
+                if (bri <= 0.0f) {
+                  // 0 %: dark, the mode stays
+                  auto off = id(fan2_led).turn_off();
+                  off.set_transition_length(0);
+                  off.perform();
+                  return;
+                }
+                auto led = id(fan2_led).turn_on();
+                led.set_transition_length(0);
+                led.set_rgb(r, g, b);
+                led.set_brightness(bri);
+                led.set_effect("none");
+                led.perform();
+      # Fan 3 LED
+      - if:
+          condition:
+            lambda: 'return ${fan3_led_enabled};'
+          then:
+            - lambda: |-
+                if (id(auto_led_override)) return;
+                auto mode = id(onboard_rgb_mode).active_index();
+                if (!mode.has_value() || *mode == 0) return;  // Off
+                float r, g, b;
+                if (*mode == 1) {
+                  // Temperature: hue 240 (blue) at temp_low to 0 (red) at temp_high
+                  float t = id(${temperature_sensor_id}).state;
+                  if (isnan(t)) return;  // keep the last colour
+                  float lo = ${temp_low};
+                  float hi = ${temp_high};
+                  float f = (hi > lo) ? (t - lo) / (hi - lo) : 0.5f;
+                  if (f < 0.0f) f = 0.0f;
+                  if (f > 1.0f) f = 1.0f;
+                  float hue = (1.0f - f) * 240.0f;
+                  float h = hue / 60.0f;
+                  float x = 1.0f - fabsf(fmodf(h, 2.0f) - 1.0f);
+                  if (h < 1.0f)      { r = 1.0f; g = x;    b = 0.0f; }
+                  else if (h < 2.0f) { r = x;    g = 1.0f; b = 0.0f; }
+                  else if (h < 3.0f) { r = 0.0f; g = 1.0f; b = x;    }
+                  else               { r = 0.0f; g = x;    b = 1.0f; }
+                } else {
+                  // RPM: hue 0 (red, stopped) to 120 (green, full RPM), as rpm_status_leds
+                  float rpm = id(fan3_speed).state;
+                  if (isnan(rpm) || rpm < 0) rpm = 0;
+                  float full = id(onboard_rgb_full_rpm).state;
+                  if (isnan(full) || full <= 0) full = ${full_rpm};
+                  float f = rpm / full;
+                  if (f > 1.0f) f = 1.0f;
+                  float hue = f * 120.0f;
+                  r = (hue < 60.0f) ? 1.0f : (120.0f - hue) / 60.0f;
+                  g = (hue < 60.0f) ? hue / 60.0f : 1.0f;
+                  b = 0.0f;
+                }
+                float bri = id(onboard_rgb_brightness).state;
+                if (isnan(bri)) bri = ${brightness};
+                bri = bri / 100.0f;
+                if (bri <= 0.0f) {
+                  // 0 %: dark, the mode stays
+                  auto off = id(fan3_led).turn_off();
+                  off.set_transition_length(0);
+                  off.perform();
+                  return;
+                }
+                auto led = id(fan3_led).turn_on();
+                led.set_transition_length(0);
+                led.set_rgb(r, g, b);
+                led.set_brightness(bri);
+                led.set_effect("none");
+                led.perform();
+      # Fan 4 LED
+      - if:
+          condition:
+            lambda: 'return ${fan4_led_enabled};'
+          then:
+            - lambda: |-
+                if (id(auto_led_override)) return;
+                auto mode = id(onboard_rgb_mode).active_index();
+                if (!mode.has_value() || *mode == 0) return;  // Off
+                float r, g, b;
+                if (*mode == 1) {
+                  // Temperature: hue 240 (blue) at temp_low to 0 (red) at temp_high
+                  float t = id(${temperature_sensor_id}).state;
+                  if (isnan(t)) return;  // keep the last colour
+                  float lo = ${temp_low};
+                  float hi = ${temp_high};
+                  float f = (hi > lo) ? (t - lo) / (hi - lo) : 0.5f;
+                  if (f < 0.0f) f = 0.0f;
+                  if (f > 1.0f) f = 1.0f;
+                  float hue = (1.0f - f) * 240.0f;
+                  float h = hue / 60.0f;
+                  float x = 1.0f - fabsf(fmodf(h, 2.0f) - 1.0f);
+                  if (h < 1.0f)      { r = 1.0f; g = x;    b = 0.0f; }
+                  else if (h < 2.0f) { r = x;    g = 1.0f; b = 0.0f; }
+                  else if (h < 3.0f) { r = 0.0f; g = 1.0f; b = x;    }
+                  else               { r = 0.0f; g = x;    b = 1.0f; }
+                } else {
+                  // RPM: hue 0 (red, stopped) to 120 (green, full RPM), as rpm_status_leds
+                  float rpm = id(fan4_speed).state;
+                  if (isnan(rpm) || rpm < 0) rpm = 0;
+                  float full = id(onboard_rgb_full_rpm).state;
+                  if (isnan(full) || full <= 0) full = ${full_rpm};
+                  float f = rpm / full;
+                  if (f > 1.0f) f = 1.0f;
+                  float hue = f * 120.0f;
+                  r = (hue < 60.0f) ? 1.0f : (120.0f - hue) / 60.0f;
+                  g = (hue < 60.0f) ? hue / 60.0f : 1.0f;
+                  b = 0.0f;
+                }
+                float bri = id(onboard_rgb_brightness).state;
+                if (isnan(bri)) bri = ${brightness};
+                bri = bri / 100.0f;
+                if (bri <= 0.0f) {
+                  // 0 %: dark, the mode stays
+                  auto off = id(fan4_led).turn_off();
+                  off.set_transition_length(0);
+                  off.perform();
+                  return;
+                }
+                auto led = id(fan4_led).turn_on();
+                led.set_transition_length(0);
+                led.set_rgb(r, g, b);
+                led.set_brightness(bri);
+                led.set_effect("none");
+                led.perform();

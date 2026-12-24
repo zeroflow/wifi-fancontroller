@@ -19,7 +19,7 @@ esphome:
     # Home Assistant offers an update only when this number goes up. It must
     # equal the release tag without the leading "v": publish-firmware.yml
     # checks that before it builds.
-    version: "2026.11.0"
+    version: "2026.12.0"
 
 # This should point to the public location of the yaml file that will be adopted
 # After adoption, the device uses the core yaml without the factory-specific features

@@ -1,0 +1,30 @@
+# Curve editor overlay for the Web Only image
+#
+# Replaces the ten sliders Curve Temperature 1 to 5 and Curve Speed 1 to 5 of
+# modules/temperature_curve.yaml with a curve on a grid whose points can be
+# dragged with mouse or finger. The current temperature and working point are
+# shown live; a point is saved when it is released.
+#
+# The board serves its own start page that loads /0.js: the curve editor
+# followed by the unchanged standard web UI of the pinned ESPHome release
+# (curve_editor/fancontroller-ui.js, built by tools/build_web_ui.py). Nothing
+# is loaded from the internet: js_url is empty on purpose, an empty js_url
+# keeps ESPHome from adding its hosted interface. If the editor cannot start,
+# the page shows the ten sliders as before.
+#
+# Include it next to modules/web_only.yaml, modules/temperature_curve.yaml and
+# modules/web/temperature_curve.yaml. Web Only builds only: HA builds must not
+# include it. It works only with the ESPHome release the bundle was built
+# from (the release pin); a CI check keeps the two together.
+#
+# Usage:
+#   packages:
+#     curve_editor_web: github://zeroflow/wifi-fancontroller/modules/web/curve_editor.yaml@main
+#
+# The path below is relative to this file, which also works when the overlay
+# comes from github:// (ESPHome looks next to the declaring file).
+
+web_server:
+  local: false
+  js_url: ""
+  js_include: curve_editor/fancontroller-ui.js
