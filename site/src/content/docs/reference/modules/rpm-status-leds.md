@@ -15,7 +15,7 @@ The RPM Status LEDs module provides visual RPM feedback using the per-fan RGB LE
 
 ## When to Use
 
-Use this module when you want a quick visual indicator of whether your fans are running and at what relative speed. It pairs with any temperature module -- the temperature module controls the fan speed, and the LEDs show you the result.
+Use this module when you want a quick visual indicator of whether your fans are running and at what relative speed. It pairs with any temperature module: the temperature module controls the fan speed, and the LEDs show you the result.
 
 See the [modules overview](/reference/modules/) for a comparison of all available modules.
 
@@ -35,13 +35,13 @@ See the [modules overview](/reference/modules/) for a comparison of all availabl
 
 The module reads the RPM sensor for each enabled fan at the configured `update_interval` (default: every second) and maps the value to a red-to-green HSV hue rotation:
 
-- **0 RPM** -- fully red (hue 0°)
-- **25% of full_rpm** -- orange (hue 30°)
-- **50% of full_rpm** -- yellow (hue 60°)
-- **75% of full_rpm** -- chartreuse (hue 90°)
-- **full_rpm or above** -- fully green (hue 120°)
+- **0 RPM**: Fully red (hue 0°)
+- **25% of full_rpm**: Orange (hue 30°)
+- **50% of full_rpm**: Yellow (hue 60°)
+- **75% of full_rpm**: Chartreuse (hue 90°)
+- **full_rpm or above**: Fully green (hue 120°)
 
-Because the HSV rotation always keeps at least one RGB channel at full output, the LED stays vivid at every point in the range -- unlike a linear red/green crossfade which dims to half brightness at midpoint.
+Because the HSV rotation always keeps at least one RGB channel at full output, the LED stays vivid at every point in the range, unlike a linear red/green crossfade which dims to half brightness at midpoint.
 
 LED brightness is configurable via the `brightness` variable. The module writes directly to the `fan1_led` through `fan4_led` partition light entities defined in the Rev 3.x hardware packages. Individual LEDs can be disabled via the `fanX_led_enabled` variables, leaving those LEDs free for other uses.
 
@@ -113,6 +113,6 @@ packages:
 ## Tuning Tips
 
 1. **Set full_rpm to your fans' actual maximum RPM** for accurate color representation. Check the fan datasheet or observe the maximum RPM reading in Home Assistant with fans set to 100% speed.
-2. **If LEDs always show green**, your `full_rpm` value is set too low -- the fans are exceeding it. Increase `full_rpm` to match the actual top speed.
+2. **If LEDs always show green**, your `full_rpm` value is set too low and the fans are exceeding it. Increase `full_rpm` to match the actual top speed.
 3. **If LEDs always show red or orange**, your `full_rpm` may be set too high, or the fans are running slowly. Check that the fans are receiving adequate power and that the PWM signal is set above 0%.
 4. **Reduce brightness** in dark environments to avoid glare. Values around `0.1`-`0.2` work well for enclosed spaces.
