@@ -8,6 +8,13 @@
 #   ./esphome.sh config examples/basic-rev-3.1.yaml
 #   ESPHOME_VERSION=2026.7.4 ./esphome.sh compile fancontroller-rev3.3-esp32s2.yaml
 #
+# Toolchains and compiler caches live in one shared directory for all checkouts
+# and worktrees, ~/.cache/esphome-docker by default. ESPHOME_CACHE_DIR points
+# it elsewhere. Build output stays in .esphome/ of the current directory.
+# A build directory from before the shared cache fails to compile, because it
+# still points at the old toolchain path. Fix it once per config with
+# ./esphome.sh clean <yaml-file>.
+#
 # When the esphome CLI is already on PATH, which is the case inside the
 # official ESPHome image and therefore inside a CI container job, this script
 # runs it directly instead of starting a nested container.
@@ -65,8 +72,15 @@ IMAGE="ghcr.io/esphome/esphome:${ESPHOME_VERSION}"
 # config dump that gets piped or diffed.
 echo "esphome.sh: using ${IMAGE}" >&2
 
+# The image keeps its toolchains under /cache when that directory is mounted.
+# Without the mount they land in .esphome/ of every directory this is run from,
+# several GB each. Create the directory first, otherwise docker creates it as
+# root.
+CACHE_DIR="${ESPHOME_CACHE_DIR:-${HOME}/.cache/esphome-docker}"
+mkdir -p "$CACHE_DIR" || exit 1
+
 if [ -t 0 ]; then
-  docker run --rm -v "${PWD}":/config -it "${IMAGE}" "$@"
+  docker run --rm -v "${PWD}":/config -v "${CACHE_DIR}":/cache -it "${IMAGE}" "$@"
 else
-  docker run --rm -v "${PWD}":/config -i "${IMAGE}" "$@"
+  docker run --rm -v "${PWD}":/config -v "${CACHE_DIR}":/cache -i "${IMAGE}" "$@"
 fi
