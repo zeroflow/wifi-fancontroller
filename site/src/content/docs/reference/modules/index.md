@@ -6,7 +6,7 @@ sidebar:
   order: 0
 ---
 
-The WiFi Fan Controller supports optional YAML modules that add advanced functionality beyond basic fan speed control. Modules handle temperature-based automation, closed-loop RPM regulation, and RGB status indicators -- all configurable from Home Assistant without reflashing.
+The WiFi Fan Controller supports optional YAML modules that add advanced functionality beyond basic fan speed control. Modules handle temperature-based automation, closed-loop RPM regulation, and RGB status indicators, all configurable from Home Assistant without reflashing.
 
 If you haven't set up your board yet, start with the [getting started guide](/getting-started/) first, then come back here to add modules.
 
@@ -32,7 +32,7 @@ packages:
           friendly_name: "My Fan Controller"
 ```
 
-Modules define their configuration through `vars:` -- substitution variables that let you customize behavior without editing the module YAML directly. Each module page documents all available variables with their defaults.
+Modules define their configuration through `vars:`: substitution variables that let you customize behavior without editing the module YAML directly. Each module page documents all available variables with their defaults.
 
 ### Customizing a module
 
@@ -40,7 +40,7 @@ Because you pull a module in as a remote package, you never edit its file. Every
 
 | I want to... | Mechanism | Example |
 |--------------|-----------|---------|
-| Add my own sensors or entities | Nothing special -- just write them. Lists merge. | A `dallas_temp` sensor with `one_wire_id: ow_bus` |
+| Add my own sensors or entities | Nothing special, just write them. Lists merge. | A `dallas_temp` sensor with `one_wire_id: ow_bus` |
 | Configure the module (names, intervals) | `vars:` on the package, or top-level `substitutions:` | `ow_prefix: "Aquarium"` |
 | Change or remove an entity the module defines | `!extend <id>` / `!remove <id>` | `- id: !extend ow_device_count` |
 
@@ -114,7 +114,7 @@ Substitution names live in one shared namespace across every package. If two mod
 ### Temperature modules are mutually exclusive
 
 :::caution
-You can only use **one** temperature control module at a time (PID, Linear, Curve, Curve Dual, Curve Triple, Curve Triple Independent, or Curve Per Fan). These modules define overlapping internal component IDs -- PID and Linear both define `proxy_output`, while Linear, Curve, Curve Dual, Curve Triple, and Curve Triple Independent all define `auto_control_fan1`--`auto_control_fan4` switches. Even where IDs don't conflict, running two temperature controllers simultaneously would cause unpredictable fan behavior.
+You can only use **one** temperature control module at a time (PID, Linear, Curve, Curve Dual, Curve Triple, Curve Triple Independent, or Curve Per Fan). These modules define overlapping internal component IDs: PID and Linear both define `proxy_output`, while Linear, Curve, Curve Dual, Curve Triple, and Curve Triple Independent all define `auto_control_fan1` to `auto_control_fan4` switches. Even where IDs don't conflict, running two temperature controllers simultaneously would cause unpredictable fan behavior.
 :::
 
 :::caution
@@ -122,7 +122,7 @@ You can only use **one** temperature control module at a time (PID, Linear, Curv
 :::
 
 :::caution
-**Temperature PID** and **RPM PI Control** can run side by side, but only when each fan is assigned to one or the other. PID exposes `PID Control Fan 1`--`Fan 4` switches (default ON), PI exposes `PI Control Fan 1`--`Fan 4` switches (default OFF). If both are enabled for the same fan, the two loops fight over the PWM output. See [`examples/with-pid-and-pi.yaml`](https://github.com/zeroflow/wifi-fancontroller/blob/main/examples/with-pid-and-pi.yaml) for a working split configuration.
+**Temperature PID** and **RPM PI Control** can run side by side, but only when each fan is assigned to one or the other. PID exposes `PID Control Fan 1` to `Fan 4` switches (default ON), PI exposes `PI Control Fan 1` to `Fan 4` switches (default OFF). If both are enabled for the same fan, the two loops fight over the PWM output. See [`examples/with-pid-and-pi.yaml`](https://github.com/zeroflow/wifi-fancontroller/blob/main/examples/with-pid-and-pi.yaml) for a working split configuration.
 :::
 
 :::caution
@@ -164,36 +164,36 @@ Most modules can be combined freely. The exceptions are: temperature modules are
 
 ### Temperature Control
 
-- **[Temperature PID](/reference/modules/temperature-pid/)** -- Advanced PID thermostat that automatically adjusts fan speed to maintain a target temperature. Includes live tuning via Home Assistant, autotune, and deadband control.
+- **[Temperature PID](/reference/modules/temperature-pid/)**: Advanced PID thermostat that automatically adjusts fan speed to maintain a target temperature. Includes live tuning via Home Assistant, autotune, and deadband control.
 
-- **[Temperature Linear](/reference/modules/temperature-linear/)** -- Simple three-zone mapping from temperature to fan speed. No complex tuning required -- set your thresholds and you're done.
+- **[Temperature Linear](/reference/modules/temperature-linear/)**: Simple three-zone mapping from temperature to fan speed. No complex tuning required: set your thresholds and you're done.
 
-- **[Temperature Curve](/reference/modules/temperature-curve/)** -- Define a custom 5-point temperature-to-speed curve for precise control over how fans respond at different temperatures. Includes preset profiles for common scenarios.
+- **[Temperature Curve](/reference/modules/temperature-curve/)**: Define a custom 5-point temperature-to-speed curve for precise control over how fans respond at different temperatures. Includes preset profiles for common scenarios.
 
-- **[Temperature Curve Dual](/reference/modules/temperature-curve-dual/)** -- Two complete 5-point curves (for example aggressive and defensive) switchable from Home Assistant with a single switch. Sensor-agnostic; pair the switch with an automation, such as flipping to the defensive curve on poor air quality.
+- **[Temperature Curve Dual](/reference/modules/temperature-curve-dual/)**: Two complete 5-point curves (for example aggressive and defensive) switchable from Home Assistant with a single switch. Sensor-agnostic; pair the switch with an automation, such as flipping to the defensive curve on poor air quality.
 
-- **[Temperature Curve Triple](/reference/modules/temperature-curve-triple/)** -- Three fan profiles over one shared 5-point temperature axis, picked from Home Assistant with a select entity. Sharing the axis means the third profile costs no extra entities. Use it when the temperature breakpoints stay fixed and only the aggressiveness changes.
+- **[Temperature Curve Triple](/reference/modules/temperature-curve-triple/)**: Three fan profiles over one shared 5-point temperature axis, picked from Home Assistant with a select entity. Sharing the axis means the third profile costs no extra entities. Use it when the temperature breakpoints stay fixed and only the aggressiveness changes.
 
-- **[Temperature Curve Triple Independent](/reference/modules/temperature-curve-triple-independent/)** -- Three fan profiles that share nothing: each has its own 5-point temperature axis, its own speeds, and its own source sensor. Use it when the breakpoints differ per profile, when profiles read different sensors, or when one profile has to run inverted. Costs ten more entities than the shared-axis version.
+- **[Temperature Curve Triple Independent](/reference/modules/temperature-curve-triple-independent/)**: Three fan profiles that share nothing: each has its own 5-point temperature axis, its own speeds, and its own source sensor. Use it when the breakpoints differ per profile, when profiles read different sensors, or when one profile has to run inverted. Costs ten more entities than the shared-axis version.
 
-- **[Temperature Curve Per Fan](/reference/modules/temperature-curve-per-fan/)** -- Four independent five-point curves, one per fan, with Manual, Silent, Balanced, Aggressive, Server, and Custom selectors. Use this optional module when the fan channels need different temperature responses.
+- **[Temperature Curve Per Fan](/reference/modules/temperature-curve-per-fan/)**: Four independent five-point curves, one per fan, with Manual, Silent, Balanced, Aggressive, Server, and Custom selectors. Use this optional module when the fan channels need different temperature responses.
 
 ### RPM Control
 
-- **[RPM PI Control](/reference/modules/rpm-pi-control/)** -- Closed-loop RPM regulation that maintains exact fan speeds regardless of load changes. Useful when you need consistent, precise airflow.
+- **[RPM PI Control](/reference/modules/rpm-pi-control/)**: Closed-loop RPM regulation that maintains exact fan speeds regardless of load changes. Useful when you need consistent, precise airflow.
 
-- **[RPM Status LEDs](/reference/modules/rpm-status-leds/)** -- Colors the per-fan RGB LEDs based on RPM (red at 0, green at full speed). Requires Rev 3.1+ hardware with per-fan RGB LEDs.
+- **[RPM Status LEDs](/reference/modules/rpm-status-leds/)**: Colors the per-fan RGB LEDs based on RPM (red at 0, green at full speed). Requires Rev 3.1+ hardware with per-fan RGB LEDs.
 
 - **[Onboard RGB](/reference/modules/onboard-rgb/)**: lets you switch the per-fan RGB LEDs between off, a temperature colour and an RPM colour at runtime, with adjustable brightness and full RPM. Part of the Web Only image. Do not combine with RPM Status LEDs.
 
 ### Fan Safety
 
-- **[Stall Guard](/reference/modules/stall-guard/)** -- Detects fan stalls (0 RPM when commanded on) and automatically raises fan speed to attempt recovery. Works cooperatively with temperature modules via a safety floor mechanism. Flags persistent warnings in Home Assistant so you know to investigate.
+- **[Stall Guard](/reference/modules/stall-guard/)**: Detects fan stalls (0 RPM when commanded on) and automatically raises fan speed to attempt recovery. Works cooperatively with temperature modules via a safety floor mechanism. Flags persistent warnings in Home Assistant so you know to investigate.
 
 - **[Fallback Mode](/reference/modules/fallback-mode/)**: keeps fans running at a known speed when the Home Assistant control loop dies, supervised by a Home Assistant blueprint that pets the board on an interval, conditional on upstream data freshness. An availability feature, not a protective function; see its own reference page for the scope statement.
 
 ### Physical Controls
 
-- **[USR Buttons](/reference/modules/usr-buttons/)** -- Direct fan speed control via the three on-board USR buttons with per-fan RGB LED feedback. Manual overrides persist until cleared through Home Assistant. Requires Rev 3.1+ hardware.
+- **[USR Buttons](/reference/modules/usr-buttons/)**: Direct fan speed control via the three on-board USR buttons with per-fan RGB LED feedback. Manual overrides persist until cleared through Home Assistant. Requires Rev 3.1+ hardware.
 
 - **[USR Buttons with Auto/Manual Mode](/reference/modules/usr-buttons-mode/)**: everything USR Buttons does, plus an explicit per-fan auto/manual mode toggled by holding USR2. The mode is reachable from the board and from Home Assistant, and survives a reboot. Requires Rev 3.1+ hardware; mutually exclusive with USR Buttons.
