@@ -43,6 +43,7 @@ A fan put into manual mode, from Home Assistant or from the board, is skipped by
 | `curve_temp5`           | `"50.0"`                      | Temperature point 5 (C)                            |
 | `curve_speed5`          | `"100.0"`                     | Fan speed at point 5 (%)                           |
 | `temperature_sensor_id` | `"fancontroller_temperature"` | Id of the sensor supplying the control temperature |
+| `curve_failsafe_speed`  | `"100.0"`                     | Speed (%) once the sensor has read NAN for 60 s    |
 | `curve_input_min`       | `"0"`                         | Lowest value the Curve Temperature sliders accept  |
 | `curve_input_max`       | `"60"`                        | Highest value the sliders accept                   |
 | `curve_input_step`      | `"0.5"`                       | Slider step                                        |
@@ -67,16 +68,16 @@ A curve point of 0% drives the PWM output to 0%. Whether the fan then stops or h
 
 | Entity              | Range    | Step | Unit | Default | Description          |
 | ------------------- | -------- | ---- | ---- | ------- | -------------------- |
-| Curve Temperature 1 | 0 -- 60  | 0.5  | C    | 20.0    | Temperature point 1  |
-| Curve Speed 1       | 0 -- 100 | 1    | %    | 0       | Fan speed at point 1 |
-| Curve Temperature 2 | 0 -- 60  | 0.5  | C    | 25.0    | Temperature point 2  |
-| Curve Speed 2       | 0 -- 100 | 1    | %    | 25      | Fan speed at point 2 |
-| Curve Temperature 3 | 0 -- 60  | 0.5  | C    | 30.0    | Temperature point 3  |
-| Curve Speed 3       | 0 -- 100 | 1    | %    | 50      | Fan speed at point 3 |
-| Curve Temperature 4 | 0 -- 60  | 0.5  | C    | 40.0    | Temperature point 4  |
-| Curve Speed 4       | 0 -- 100 | 1    | %    | 75      | Fan speed at point 4 |
-| Curve Temperature 5 | 0 -- 60  | 0.5  | C    | 50.0    | Temperature point 5  |
-| Curve Speed 5       | 0 -- 100 | 1    | %    | 100     | Fan speed at point 5 |
+| Curve Temperature 1 | 0 to 60  | 0.5  | C    | 20.0    | Temperature point 1  |
+| Curve Speed 1       | 0 to 100 | 1    | %    | 0       | Fan speed at point 1 |
+| Curve Temperature 2 | 0 to 60  | 0.5  | C    | 25.0    | Temperature point 2  |
+| Curve Speed 2       | 0 to 100 | 1    | %    | 25      | Fan speed at point 2 |
+| Curve Temperature 3 | 0 to 60  | 0.5  | C    | 30.0    | Temperature point 3  |
+| Curve Speed 3       | 0 to 100 | 1    | %    | 50      | Fan speed at point 3 |
+| Curve Temperature 4 | 0 to 60  | 0.5  | C    | 40.0    | Temperature point 4  |
+| Curve Speed 4       | 0 to 100 | 1    | %    | 75      | Fan speed at point 4 |
+| Curve Temperature 5 | 0 to 60  | 0.5  | C    | 50.0    | Temperature point 5  |
+| Curve Speed 5       | 0 to 100 | 1    | %    | 100     | Fan speed at point 5 |
 
 The range, step and unit shown for the five Curve Temperature rows are the defaults. The four `curve_input` variables change them, which is how the module is used for humidity. See [Controlling From Humidity](#controlling-from-humidity).
 
@@ -201,6 +202,24 @@ binary_sensor:
     web_server:
       sorting_group_id: grp_temp_curve
       sorting_weight: 900
+
+button:
+  - id: !extend curve_preset_silent
+    web_server:
+      sorting_group_id: grp_temp_curve
+      sorting_weight: 160
+  - id: !extend curve_preset_balanced
+    web_server:
+      sorting_group_id: grp_temp_curve
+      sorting_weight: 170
+  - id: !extend curve_preset_aggressive
+    web_server:
+      sorting_group_id: grp_temp_curve
+      sorting_weight: 180
+  - id: !extend curve_preset_server
+    web_server:
+      sorting_group_id: grp_temp_curve
+      sorting_weight: 190
 ```
 
 ## YAML Examples
@@ -324,12 +343,12 @@ packages:
 All 10 curve parameters can be adjusted live from Home Assistant without reflashing. Experiment with different values and watch the Curve Output sensor to see the effect in real time.
 :::
 
-- **Watch the Configuration Warning sensor** -- if it shows ON in Home Assistant, your temperature points are not in ascending order. The module still works (points are auto-sorted at runtime), but it's best practice to define them in order for clarity.
-- **Define temperatures in ascending order** -- while auto-sorting handles out-of-order points, having them in order makes your configuration easier to read and debug.
-- **Start with the Balanced preset** -- the default curve works well for most scenarios. Adjust individual points based on your environment.
-- **Consider your fans' minimum speed** -- if your fans need at least 20% PWM to spin reliably, make sure your lowest non-zero speed point is at or above that threshold.
-- **Check whether your fans stop at 0%** - a 0% curve point does not guarantee a stopped fan. [Fan Compatibility](/reference/fan-compatibility/) lists tested fans and explains how to check yours.
-- **Use the Curve Output sensor for debugging** -- it updates every 10 seconds and shows the current interpolated fan speed, making it easy to verify your curve behaves as expected at different temperatures.
+- **Watch the Configuration Warning sensor**: If it shows ON in Home Assistant, your temperature points are not in ascending order. The module still works (points are auto-sorted at runtime), but it's best practice to define them in order for clarity.
+- **Define temperatures in ascending order**: While auto-sorting handles out-of-order points, having them in order makes your configuration easier to read and debug.
+- **Start with the Balanced preset**: The default curve works well for most scenarios. Adjust individual points based on your environment.
+- **Consider your fans' minimum speed**: If your fans need at least 20% PWM to spin reliably, make sure your lowest non-zero speed point is at or above that threshold.
+- **Check whether your fans stop at 0%**: A 0% curve point does not guarantee a stopped fan. [Fan Compatibility](/reference/fan-compatibility/) lists tested fans and explains how to check yours.
+- **Use the Curve Output sensor for debugging**: It updates every 10 seconds and shows the current interpolated fan speed, making it easy to verify your curve behaves as expected at different temperatures.
 
 ## Controlling From a Different Sensor
 
@@ -365,7 +384,7 @@ If you also run the [SSD1306 OLED](/reference/qwiic/examples/ssd1306/) module, n
 The module names the sensor it is reading in its boot log, so you can confirm from a log dump that the override took effect.
 
 :::caution[External sensors and startup]
-A sensor that needs time before its first reading -- an SCD41 warming up, a BME680 on a long update interval, a Dallas probe -- reports no value for a while after boot. During that window this module commands the fans **off**. Keep the sensor's `update_interval` short if that matters to you, and expect the fans not to spin until the first reading lands. The onboard HDC1080 polls every 10 seconds and needs no warm-up, so the window is normally too short to notice; `modules/bme680.yaml` defaults to a 60 second interval, which stretches it considerably.
+A sensor that needs time before its first reading (an SCD41 warming up, a BME680 on a long update interval, a Dallas probe) reports no value for a while after boot. With no reading this module holds the last speed for 60 seconds and then commands `curve_failsafe_speed` (default **100%**) until a reading lands; right after boot there is no last speed, so if the module evaluates before the first reading (it polls every 10 seconds) the fans run at the failsafe speed until that reading lands. The same applies when a sensor stops answering later. Keep the sensor's `update_interval` short so the fans are not held at full speed longer than needed. With the onboard HDC1080 the fans run at full speed for up to about 10 seconds after boot; `modules/bme680.yaml` defaults to a 60 second interval, which stretches it considerably.
 :::
 
 ## Controlling From Humidity

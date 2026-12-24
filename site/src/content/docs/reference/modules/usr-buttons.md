@@ -43,13 +43,13 @@ See the [modules overview](/reference/modules/) for a comparison of all availabl
 
 The three USR buttons (labeled top to bottom on the board) each have a fixed function:
 
-- **USR1 (speed up)** -- Increases the selected fan's speed by `speed_step`%. If the fan is off, it turns on at `speed_step`%. If Stall Guard is active and has set a safety floor for that fan, the speed is clamped to at least that floor value.
-- **USR2 (select)** -- Cycles through fans in order (1 → 2 → 3 → 4 → 1). The first press enters selection mode; subsequent presses advance to the next fan. The selected fan's LED lights up in the configured selection color; all other fan LEDs turn off.
-- **USR3 (speed down)** -- Decreases the selected fan's speed by `speed_step`%. If the speed would drop to 0%, the fan turns off instead.
+- **USR1 (speed up)**: Increases the selected fan's speed by `speed_step`%. If the fan is off, it turns on at `speed_step`%. If Stall Guard is active and has set a safety floor for that fan, the speed is clamped to at least that floor value.
+- **USR2 (select)**: Cycles through fans in order (1 → 2 → 3 → 4 → 1). The first press enters selection mode; subsequent presses advance to the next fan. The selected fan's LED lights up in the configured selection color; all other fan LEDs turn off.
+- **USR3 (speed down)**: Decreases the selected fan's speed by `speed_step`%. If the speed would drop to 0%, the fan turns off instead.
 
-**Override persistence:** A manual override sticks until you clear it -- either via the **Clear Fan Overrides** button in Home Assistant, or by toggling the individual **Fan X Manual Override** switch for that fan. Temperature modules skip automatic control for any fan with an active override, so a manually set speed holds indefinitely regardless of temperature.
+**Override persistence:** A manual override sticks until you clear it, either via the **Clear Fan Overrides** button in Home Assistant, or by toggling the individual **Fan X Manual Override** switch for that fan. Temperature modules skip automatic control for any fan with an active override, so a manually set speed holds indefinitely regardless of temperature.
 
-**Selection mode timeout:** If no button is pressed for `override_timeout`, selection mode deactivates automatically. Fan overrides already set remain in effect -- only the visual selection mode ends.
+**Selection mode timeout:** If no button is pressed for `override_timeout`, selection mode deactivates automatically. Fan overrides already set remain in effect; only the visual selection mode ends.
 
 **LED coordination:** When selection mode is active, this module sets the `auto_led_override` global to pause RPM Status LEDs updates and takes direct control of the fan LEDs. When selection mode times out or is cleared, the global is released and RPM Status LEDs resumes its normal updates.
 
@@ -61,7 +61,7 @@ The three USR buttons (labeled top to bottom on the board) each have a fixed fun
 
 | Entity | Description |
 |--------|-------------|
-| `${friendly_name} Clear Fan Overrides` | Resets all four manual override flags. Does **not** change fan speed -- fans continue at their current speed, but temperature modules can now resume automatic control for all fans. |
+| `${friendly_name} Clear Fan Overrides` | Resets all four manual override flags. Does **not** change fan speed: fans continue at their current speed, but temperature modules can now resume automatic control for all fans. |
 
 ### Switch Entities (4)
 
@@ -160,7 +160,7 @@ packages:
           override_timeout: "30s"
 ```
 
-During normal operation the LEDs show fan speed as a red-to-green gradient. Press USR2 to enter selection mode -- the selected fan LED switches to blue and the others go dark. After `override_timeout` with no button activity, the LEDs return to their normal gradient display.
+During normal operation the LEDs show fan speed as a red-to-green gradient. Press USR2 to enter selection mode: the selected fan LED switches to blue and the others go dark. After `override_timeout` with no button activity, the LEDs return to their normal gradient display.
 
 ### Custom Selection Color
 
@@ -182,9 +182,9 @@ packages:
 
 ## Tips
 
-1. **Set `speed_step` to match your use case** -- `"10"` (10% per press) gives 10 steps across the full speed range. For coarser control, try `"25"`; for finer tuning, `"5"`.
-2. **Increase `override_timeout` for slow adjustments** -- if you find selection mode timing out before you finish tuning, set `override_timeout: "60s"` or higher.
-3. **Use the Clear Fan Overrides button in HA after manual tuning** -- once you've found a good speed through physical buttons, you can either leave the override in place permanently or clear it and let the temperature module take over using your tuning as a reference.
-4. **Check the override switches in HA** -- if temperature control stops responding for a fan, check that its Manual Override switch is off. A switch left on after manual tuning is the most common reason a fan stops following the temperature curve.
-5. **Combine with Stall Guard** -- when Stall Guard sets a safety floor during recovery, USR1 (speed up) respects it. You cannot accidentally set a stalled fan below its recovery floor using the physical buttons.
-6. **Release individual fans selectively** -- you don't have to clear all overrides at once. Toggle individual Manual Override switches in Home Assistant to release only the fans you want back under automatic control.
+1. **Set `speed_step` to match your use case**: `"10"` (10% per press) gives 10 steps across the full speed range. For coarser control, try `"25"`; for finer tuning, `"5"`.
+2. **Increase `override_timeout` for slow adjustments**: If you find selection mode timing out before you finish tuning, set `override_timeout: "60s"` or higher.
+3. **Use the Clear Fan Overrides button in HA after manual tuning**: Once you've found a good speed through physical buttons, you can either leave the override in place permanently or clear it and let the temperature module take over using your tuning as a reference.
+4. **Check the override switches in HA**: If temperature control stops responding for a fan, check that its Manual Override switch is off. A switch left on after manual tuning is the most common reason a fan stops following the temperature curve.
+5. **Combine with Stall Guard**: When Stall Guard sets a safety floor during recovery, USR1 (speed up) respects it. You cannot accidentally set a stalled fan below its recovery floor using the physical buttons.
+6. **Release individual fans selectively**: You don't have to clear all overrides at once. Toggle individual Manual Override switches in Home Assistant to release only the fans you want back under automatic control.

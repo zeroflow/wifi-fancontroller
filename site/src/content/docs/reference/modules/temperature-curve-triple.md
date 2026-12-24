@@ -24,7 +24,7 @@ If you need three profiles with genuinely different temperature breakpoints, use
 The module does not decide which profile is active. It reads no air-quality or occupancy sensor itself. Profile selection is just a select entity; the automation logic lives in Home Assistant.
 
 :::caution[One temperature module at a time]
-Temperature Curve Triple is a temperature control module. Do not enable it together with Temperature PID, Temperature Linear, Temperature Curve, Temperature Curve Dual, or Temperature Curve Triple Independent. They share the `auto_control_fan1`--`auto_control_fan4` switches and would fight over the fan outputs.
+Temperature Curve Triple is a temperature control module. Do not enable it together with Temperature PID, Temperature Linear, Temperature Curve, Temperature Curve Dual, or Temperature Curve Triple Independent. They share the `auto_control_fan1` to `auto_control_fan4` switches and would fight over the fan outputs.
 :::
 
 :::tip[Works with Stall Guard]
@@ -133,16 +133,16 @@ Every 10 seconds it resolves the active profile, reads that profile's source sen
 
 Profile selection is resolved by the select entity's index position, not by matching the option string, so renaming a profile in your substitutions cannot break which curve is active.
 
-The result drives all four fans, gated per fan by the **Auto Control Fan 1**--**Fan 4** switches and by any active user override, and clamped by each fan's safety floor (the floor only applies to non-zero speeds; a commanded 0% always turns the fan off).
+The result drives all four fans, gated per fan by the **Auto Control Fan 1** to **Fan 4** switches and by any active user override, and clamped by each fan's safety floor (the floor only applies to non-zero speeds; a commanded 0% always turns the fan off).
 
 ## Entities
 
 | Entity | Type | Purpose |
 |--------|------|---------|
 | Curve Selection | select | Picks the active profile by name. Remembers its last choice across reboots. |
-| Temp 1--5 | number (5) | The shared temperature axis, editable live |
-| `$curve_a_name` 1--5, `$curve_b_name` 1--5, `$curve_c_name` 1--5 | number (15) | Each profile's five speeds, editable live |
-| Auto Control Fan 1--4 | switch (4) | Per-fan enable for automatic control |
+| Temp 1 to 5 | number (5) | The shared temperature axis, editable live |
+| `$curve_a_name` 1 to 5, `$curve_b_name` 1 to 5, `$curve_c_name` 1 to 5 | number (15) | Each profile's five speeds, editable live |
+| Auto Control Fan 1 to 4 | switch (4) | Per-fan enable for automatic control |
 | `$friendly_name` Curve Output | sensor | The active profile's computed fan speed (%) |
 | Curve Configuration Warning | binary_sensor | Flags an unordered axis (live) or a dipping speed (at boot) |
 

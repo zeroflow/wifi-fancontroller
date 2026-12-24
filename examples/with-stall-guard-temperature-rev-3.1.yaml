@@ -51,10 +51,14 @@ logger:
 
 # Enable Home Assistant API
 api:
+  encryption:
+    key: !secret api_key
 
 # Enable OTA updates
 ota:
   - platform: esphome
+    # Empty block: OTA reuses the api encryption key, no separate password
+    encryption: {}
 
 # WiFi configuration
 wifi:

@@ -106,7 +106,7 @@ jobs:
   # `uses:` tag makes GitHub reject the whole file as invalid.
   build-firmware:
     name: Build Firmware
-    uses: esphome/workflows/.github/workflows/build.yml@2026.10.3
+    uses: esphome/workflows/.github/workflows/build.yml@2026.12.3
     needs:
       - check-version
     with:
@@ -118,7 +118,8 @@ jobs:
         fancontroller-rev3.2-esp32s2.factory.yaml
         fancontroller-rev3.3-esp32s2.factory.yaml
         fancontroller-rev3.3-esp32s2.qc.yaml
-      esphome-version: 2026.10.1
+        fancontroller-rev3.3-esp32s2.web.factory.yaml
+      esphome-version: 2026.12.2
 
       release-summary: ${{ github.event.release.body }}
       release-url: ${{ github.event.release.html_url }}
@@ -126,7 +127,7 @@ jobs:
 
   upload-to-release:
     name: Upload to Release
-    uses: esphome/workflows/.github/workflows/upload-to-gh-release.yml@2026.10.3
+    uses: esphome/workflows/.github/workflows/upload-to-gh-release.yml@2026.12.3
     needs:
       - build-firmware
     with:

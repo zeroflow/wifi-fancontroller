@@ -20,7 +20,7 @@ Choose Temperature Curve Dual when you want two distinct fan profiles you can fl
 The module is sensor-agnostic. It does not read any air-quality sensor itself. Curve selection is just a switch; the automation logic lives in Home Assistant. For a single fixed curve, see [Temperature Curve](/reference/modules/temperature-curve/). The [modules overview](/reference/modules/) has a comparison table.
 
 :::caution[One temperature module at a time]
-Temperature Curve Dual is a temperature control module. Do not enable it together with Temperature PID, Temperature Linear, Temperature Curve, Temperature Curve Triple, or Temperature Curve Triple Independent. They share the `auto_control_fan1`--`auto_control_fan4` switches and would fight over the fan outputs.
+Temperature Curve Dual is a temperature control module. Do not enable it together with Temperature PID, Temperature Linear, Temperature Curve, Temperature Curve Triple, or Temperature Curve Triple Independent. They share the `auto_control_fan1` to `auto_control_fan4` switches and would fight over the fan outputs.
 :::
 
 :::tip[Works with Stall Guard]
@@ -53,20 +53,21 @@ This module cooperates with [Stall Guard](/reference/modules/stall-guard/) via t
 | `curveB_temp5`          | `"55.0"`                      | Curve B temperature point 5 (C)                    |
 | `curveB_speed5`         | `"80.0"`                      | Curve B fan speed at point 5 (%)                   |
 | `temperature_sensor_id` | `"fancontroller_temperature"` | Id of the sensor supplying the control temperature |
+| `curve_failsafe_speed`  | `"100.0"`                     | Speed (%) once the sensor has read NAN for 60 s    |
 
 ## How It Works
 
 Every 10 seconds the module reads the board temperature, picks the active curve based on the **Curve Selection** switch (off = A, on = B), sorts that curve's five points by temperature, and linearly interpolates the fan speed. Below the lowest point it holds the first speed; above the highest point it holds the last speed.
 
-The result drives all four fans, gated per fan by the **Auto Control Fan 1**--**Fan 4** switches and by any active user override, and clamped by each fan's safety floor (the floor only applies to non-zero speeds; a commanded 0% always turns the fan off).
+The result drives all four fans, gated per fan by the **Auto Control Fan 1** to **Fan 4** switches and by any active user override, and clamped by each fan's safety floor (the floor only applies to non-zero speeds; a commanded 0% always turns the fan off).
 
 ## Entities
 
 | Entity                                 | Type          | Purpose                                                                   |
 | -------------------------------------- | ------------- | ------------------------------------------------------------------------- |
 | Curve Selection                        | switch        | Selects curve A (off) or B (on). Remembers its last state across reboots. |
-| Curve A/B Temperature 1--5, Speed 1--5 | number (20)   | The two curves' points, editable live                                     |
-| Auto Control Fan 1--4                  | switch (4)    | Per-fan enable for automatic control                                      |
+| Curve A/B Temperature 1 to 5, Speed 1 to 5 | number (20)   | The two curves' points, editable live                                     |
+| Auto Control Fan 1 to 4                  | switch (4)    | Per-fan enable for automatic control                                      |
 | `$friendly_name` Curve Output          | sensor        | The active curve's computed fan speed (%)                                 |
 | Curve Configuration Warning            | binary_sensor | Flags a non-monotonic curve at boot                                       |
 
@@ -253,5 +254,5 @@ If you also run the [SSD1306 OLED](/reference/qwiic/examples/ssd1306/) module, n
 The module names the sensor it is reading in its boot log, so you can confirm from a log dump that the override took effect.
 
 :::caution[External sensors and startup]
-A sensor that needs time before its first reading -- an SCD41 warming up, a BME680 on a long update interval, a Dallas probe -- reports no value for a while after boot. During that window this module commands the fans **off**. Keep the sensor's `update_interval` short if that matters to you, and expect the fans not to spin until the first reading lands. The onboard HDC1080 polls every 10 seconds and needs no warm-up, so the window is normally too short to notice; `modules/bme680.yaml` defaults to a 60 second interval, which stretches it considerably.
+A sensor that needs time before its first reading (an SCD41 warming up, a BME680 on a long update interval, a Dallas probe) reports no value for a while after boot. With no reading this module holds the last speed for 60 seconds and then commands `curve_failsafe_speed` (default **100%**) until a reading lands; right after boot there is no last speed, so if the module evaluates before the first reading (it polls every 10 seconds) the fans run at the failsafe speed until that reading lands. The same applies when a sensor stops answering later. Keep the sensor's `update_interval` short so the fans are not held at full speed longer than needed. With the onboard HDC1080 the fans run at full speed for up to about 10 seconds after boot; `modules/bme680.yaml` defaults to a 60 second interval, which stretches it considerably.
 :::

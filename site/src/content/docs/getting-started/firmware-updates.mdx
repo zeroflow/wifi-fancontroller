@@ -11,17 +11,17 @@ Your WiFi Fan Controller supports over-the-air (OTA) firmware updates through th
 
 ## OTA Updates (Recommended)
 
-OTA is the easiest way to update your fan controller. No cables needed -- the update is pushed over your WiFi network.
+OTA is the easiest way to update your fan controller. No cables needed: the update is pushed over your WiFi network.
 
 <Steps>
 
 1. **Open the ESPHome Dashboard** in Home Assistant (Settings > Add-ons > ESPHome)
 
-2. **Check for updates** -- your fan controller shows an "Update Available" badge when new firmware is available
+2. **Check for updates**: Your fan controller shows an "Update Available" badge when new firmware is available
 
 3. **Click Update** to start the OTA flash. The firmware is uploaded wirelessly to the board.
 
-4. **Wait for reboot** -- the device reboots automatically with the new firmware (takes about 30 seconds)
+4. **Wait for reboot**: The device reboots automatically with the new firmware (takes about 30 seconds)
 
 5. **Verify** in Home Assistant that the device is online and all entities are working
 
@@ -33,7 +33,7 @@ OTA updates require the device to be reachable on your network. If the device is
 
 ## USB Reflashing (Fallback / Recovery)
 
-Use USB reflashing when OTA is not possible -- for example if the device is unreachable, the firmware is corrupted, or the device won't boot.
+Use USB reflashing when OTA is not possible, for example if the device is unreachable, the firmware is corrupted, or the device won't boot.
 
 <Steps>
 
@@ -47,9 +47,9 @@ Use USB reflashing when OTA is not possible -- for example if the device is unre
    - [Rev 2.0](/reference/hardware/rev-2-0/)
    - [Rev 1.0](/reference/hardware/rev-1-0/)
 
-4. **Re-provision WiFi** -- after flashing factory firmware, the board needs WiFi credentials again via Improv Serial or the fallback hotspot
+4. **Re-provision WiFi**: After flashing factory firmware, the board needs WiFi credentials again via Improv Serial or the fallback hotspot
 
-5. **Re-adopt in Home Assistant** -- the device appears as a new device in the ESPHome Dashboard
+5. **Re-adopt in Home Assistant**: The device appears as a new device in the ESPHome Dashboard
 
 </Steps>
 

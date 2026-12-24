@@ -1,0 +1,157 @@
+# Temperature Curve Per Fan Control Module
+#
+# Opt-in, independent five-point temperature curves for all four fan channels.
+# Each fan has a persisted Manual / Silent / Balanced / Aggressive / Server /
+# Custom selector, plus ten editable temperature/speed values. Starts in Manual.
+# Selecting a preset replaces only that fan's points and applies it immediately.
+# Editing an active curve selects Custom; editing Manual rules keeps Manual.
+# Manual speed writes do not change the profile; an active curve reapplies on
+# the next 10-second tick. To hold a fan off, select Manual and turn it off.
+# Respects usr_override_fanN and fanN_safety_floor from the hardware package.
+#
+# Cannot be combined with other temperature-control modules (temperature_curve,
+# temperature_linear, temperature_pid, dual/triple curves), or RPM PI Control:
+# concurrent controllers would fight over the same fan channels.
+# No dependency on the shared temperature_curve.yaml module or its IDs.
+#
+# Usage:
+#   packages:
+#     hardware: github://zeroflow/wifi-fancontroller/hardware-rev-3.3.yaml@main
+#     per_fan: github://zeroflow/wifi-fancontroller/modules/temperature_curve_per_fan.yaml@main
+#
+# Variables: temperature_sensor_id defaults to fancontroller_temperature.
+# curve_failsafe_speed: speed % for every fan with an active curve once the sensor has
+# given no valid reading for 60 s; the last speed is held until then (default: "100.0").
+# After a boot without any reading it applies at once. Manual fans are never touched.
+# fanN_curve_temp1..5 / fanN_curve_speed1..5 customize initial points for N=1..4.
+# Values restore across reboot; selecting a named preset replaces these points.
+# See examples/with-temperature-curve-per-fan-rev-3.3.yaml and
+# /reference/modules/temperature-curve-per-fan/ for tuning and integration.
+substitutions:
+  temperature_sensor_id: fancontroller_temperature
+  # Default 100 = fail high, as in the other curve modules.
+  curve_failsafe_speed: "100.0"
+  fan1_curve_temp1: "20"
+  fan1_curve_speed1: "0"
+  fan1_curve_temp2: "25"
+  fan1_curve_speed2: "25"
+  fan1_curve_temp3: "30"
+  fan1_curve_speed3: "50"
+  fan1_curve_temp4: "40"
+  fan1_curve_speed4: "75"
+  fan1_curve_temp5: "50"
+  fan1_curve_speed5: "100"
+  fan2_curve_temp1: "20"
+  fan2_curve_speed1: "0"
+  fan2_curve_temp2: "25"
+  fan2_curve_speed2: "25"
+  fan2_curve_temp3: "30"
+  fan2_curve_speed3: "50"
+  fan2_curve_temp4: "40"
+  fan2_curve_speed4: "75"
+  fan2_curve_temp5: "50"
+  fan2_curve_speed5: "100"
+  fan3_curve_temp1: "20"
+  fan3_curve_speed1: "0"
+  fan3_curve_temp2: "25"
+  fan3_curve_speed2: "25"
+  fan3_curve_temp3: "30"
+  fan3_curve_speed3: "50"
+  fan3_curve_temp4: "40"
+  fan3_curve_speed4: "75"
+  fan3_curve_temp5: "50"
+  fan3_curve_speed5: "100"
+  fan4_curve_temp1: "20"
+  fan4_curve_speed1: "0"
+  fan4_curve_temp2: "25"
+  fan4_curve_speed2: "25"
+  fan4_curve_temp3: "30"
+  fan4_curve_speed3: "50"
+  fan4_curve_temp4: "40"
+  fan4_curve_speed4: "75"
+  fan4_curve_temp5: "50"
+  fan4_curve_speed5: "100"
+
+packages:
+  fan1_profile: !include
+    file: temperature_curve_per_fan_channel.yaml
+    vars:
+      fan: "1"
+  fan2_profile: !include
+    file: temperature_curve_per_fan_channel.yaml
+    vars:
+      fan: "2"
+  fan3_profile: !include
+    file: temperature_curve_per_fan_channel.yaml
+    vars:
+      fan: "3"
+  fan4_profile: !include
+    file: temperature_curve_per_fan_channel.yaml
+    vars:
+      fan: "4"
+
+# Sensor state shared by all four channels, so each change is logged once.
+globals:
+  - id: per_fan_sensor_seen
+    type: bool
+    restore_value: no
+    initial_value: "false"
+  - id: per_fan_sensor_failsafe
+    type: bool
+    restore_value: no
+    initial_value: "false"
+  - id: per_fan_sensor_lost_at
+    type: uint32_t
+    restore_value: no
+    initial_value: "0"
+
+esphome:
+  on_boot:
+    - priority: -100
+      then:
+        - lambda: |-
+            const float boot_failsafe_pct = ${curve_failsafe_speed};
+            if (boot_failsafe_pct < 0.0f || boot_failsafe_pct > 100.0f) {
+              ESP_LOGW("temperature_curve_per_fan", "curve_failsafe_speed (%.1f) is outside the 0 to 100 percent range.",
+                       boot_failsafe_pct);
+            }
+
+script:
+  # Every channel runs this first. It also runs for Manual fans, so the 60 s
+  # count from the moment the sensor fails, not from the profile selection.
+  - id: per_fan_check_sensor
+    then:
+      - lambda: |-
+          const float temperature = id(${temperature_sensor_id}).state;
+          if (std::isfinite(temperature)) {
+            if (id(per_fan_sensor_lost_at) != 0) {
+              ESP_LOGW("temperature_curve_per_fan", "Control sensor available again (%.1f), resuming curve control.",
+                       temperature);
+            }
+            id(per_fan_sensor_seen) = true;
+            id(per_fan_sensor_failsafe) = false;
+            id(per_fan_sensor_lost_at) = 0;
+            return;
+          }
+          const uint32_t now = millis();
+          if (id(per_fan_sensor_lost_at) == 0) {
+            id(per_fan_sensor_lost_at) = (now == 0) ? 1 : now;
+            if (id(per_fan_sensor_seen)) {
+              ESP_LOGW("temperature_curve_per_fan", "Control sensor unavailable. Holding the last speed for up to 60 s.");
+            }
+          }
+          if (!id(per_fan_sensor_failsafe) &&
+              (!id(per_fan_sensor_seen) || now - id(per_fan_sensor_lost_at) >= 60000)) {
+            const float failsafe_speed_pct = ${curve_failsafe_speed};
+            ESP_LOGW("temperature_curve_per_fan", "No sensor reading. Running curve-controlled fans at %.1f%% until it returns.",
+                     failsafe_speed_pct);
+            id(per_fan_sensor_failsafe) = true;
+          }
+
+interval:
+  - interval: 10s
+    then:
+      - script.execute: fan1_apply_profile
+      - script.execute: fan2_apply_profile
+      - script.execute: fan3_apply_profile
+      - script.execute: fan4_apply_profile

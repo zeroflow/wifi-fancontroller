@@ -224,6 +224,21 @@ binary_sensor:
       inverted: True
     name: "Button USR3"
     id: btn_usr3
+  # BOOT Button (GPIO9, strapping pin on the C6). Internal and without any
+  # action: the HA images ignore it. Packages attach behavior with
+  # !extend btn_boot, for example the claim gesture in modules/web_only.yaml.
+  # Pressed at power-on or reset it still enters the ROM download mode.
+  - platform: gpio
+    pin:
+      number: GPIO9
+      inverted: True
+      mode:
+        input: True
+        pullup: True
+      ignore_strapping_warning: True
+    name: "Button BOOT"
+    id: btn_boot
+    internal: True
 
 # LED strips and status lights
 light:
