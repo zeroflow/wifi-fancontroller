@@ -189,56 +189,19 @@ jobs:
         working-directory: hil
         run: '"$RUNNER_TEMP/ci-tools/bin/ruff" check .'
 
-  compile-affected:
-    name: Compile affected examples
+  select-examples:
+    name: Select affected examples
+    # Selects once for all compile shards. Python stdlib and git only, so a
+    # plain hosted runner is enough and the ESPHome image is not needed.
     runs-on: ubuntu-latest
-    needs: release-version
-    container:
-      image: ghcr.io/esphome/esphome:${{ needs.release-version.outputs.version }}
-      # The image's own /entrypoint.sh normally redirects PlatformIO's
-      # platform/package/cache dirs (and the esp-idf prefix) under /config or
-      # /cache -- but GitHub Actions container: jobs bypass ENTRYPOINT
-      # entirely, so entrypoint.sh never runs. These four must be set
-      # explicitly here. The single core-dir variable PlatformIO itself
-      # documents is not used by this image's own tooling, so setting only
-      # that one would leave the cache empty; each of the four below is
-      # rooted at a github.workspace-relative path so the actions/cache step
-      # below (running on the runner, not in the container) can see the
-      # directory it is asked to save.
-      env:
-        PLATFORMIO_PLATFORMS_DIR: ${{ github.workspace }}/.pio-cache/platforms
-        PLATFORMIO_PACKAGES_DIR: ${{ github.workspace }}/.pio-cache/packages
-        PLATFORMIO_CACHE_DIR: ${{ github.workspace }}/.pio-cache/cache
-        # Rev 1.0 is the one board on esp-idf rather than arduino and
-        # downloads a separate SDK root; omitting this leaves it uncached.
-        ESPHOME_ESP_IDF_PREFIX: ${{ github.workspace }}/.pio-cache/idf
+    outputs:
+      shards: ${{ steps.select.outputs.shards }}
+      count: ${{ steps.select.outputs.count }}
     steps:
       - name: Checkout source code
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-
-      - name: Restore PlatformIO cache
-        uses: actions/cache@v6
-        with:
-          path: ${{ github.workspace }}/.pio-cache
-          key: pio-${{ needs.release-version.outputs.version }}
-          # Falls back to any prior cache on a pin bump, giving a partial hit
-          # rather than a fully cold run.
-          restore-keys: |
-            pio-
-
-      - name: Write dummy secrets
-        # The real secrets.yaml is gitignored and absent in CI. api_key is a
-        # dummy 32-byte key (base64 of dummy-api-key-for-ci-not-secret!) so the
-        # examples' api encryption validates.
-        run: |
-          echo 'wifi_ssid: "dummy-ssid"' > secrets.yaml
-          echo 'wifi_password: "dummy-password"' >> secrets.yaml
-          echo 'api_key: "ZHVtbXktYXBpLWtleS1mb3ItY2ktbm90LXNlY3JldCE="' >> secrets.yaml
-
-      - name: Localize examples to the working tree
-        run: python3 tools/localize-examples.py
 
       - name: Determine changed files
         id: changed
@@ -304,10 +267,11 @@ jobs:
               except FileNotFoundError:
                   all_changed = True
 
-          # A change to the harness itself or to any example invalidates the
-          # whole selection, so fall back to compiling everything.
+          # A change to the harness itself, to this workflow or to any example
+          # invalidates the whole selection, so fall back to compiling
+          # everything.
           harness_touched = any(
-              path == "test-examples.sh"
+              path in ("test-examples.sh", ".github/workflows/validate.yml")
               or path.startswith("tools/")
               or path.startswith("examples/")
               for path in changed
@@ -315,7 +279,7 @@ jobs:
           if all_changed or harness_touched:
               selected = sorted(mapping)
               skipped = []
-              reason = "harness, tools or examples changed" if not all_changed else "no usable diff base"
+              reason = "harness, workflow, tools or examples changed" if not all_changed else "no usable diff base"
           else:
               selected = sorted(k for k, deps in mapping.items() if changed.intersection(deps))
               skipped = sorted(set(mapping) - set(selected))
@@ -334,8 +298,19 @@ jobs:
               print("  " + path)
 
           names = [os.path.basename(p)[:-len(".yaml")] for p in selected]
+
+          # Up to four parallel jobs, dealt round robin. Never more shards
+          # than examples, so no job starts without work.
+          total = min(4, len(names))
+          shards = [
+              {"shard": i + 1, "total": total, "names": " ".join(names[i::total])}
+              for i in range(total)
+          ]
+          for entry in shards:
+              print("=== Shard %(shard)d/%(total)d: %(names)s" % entry)
+
           with open(os.environ["GITHUB_OUTPUT"], "a") as handle:
-              handle.write("names=%s\n" % " ".join(names))
+              handle.write("shards=%s\n" % json.dumps(shards))
               handle.write("count=%d\n" % len(names))
           PY
 
@@ -343,10 +318,65 @@ jobs:
         if: steps.select.outputs.count == '0'
         run: echo "No example is affected by this change. Nothing to compile."
 
+  compile-affected:
+    name: Compile affected examples (${{ matrix.shard }}/${{ matrix.total }})
+    runs-on: ubuntu-latest
+    needs: [release-version, select-examples]
+    # An empty matrix is an error, so skip the job when nothing is affected.
+    if: needs.select-examples.outputs.count != '0'
+    strategy:
+      # Report every broken example, not only those of the first red shard.
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.select-examples.outputs.shards) }}
+    container:
+      image: ghcr.io/esphome/esphome:${{ needs.release-version.outputs.version }}
+      # The image's own /entrypoint.sh normally redirects PlatformIO's
+      # platform/package/cache dirs (and the esp-idf prefix) under /config or
+      # /cache -- but GitHub Actions container: jobs bypass ENTRYPOINT
+      # entirely, so entrypoint.sh never runs. These four must be set
+      # explicitly here. The single core-dir variable PlatformIO itself
+      # documents is not used by this image's own tooling, so setting only
+      # that one would leave the cache empty; each of the four below is
+      # rooted at a github.workspace-relative path so the actions/cache step
+      # below (running on the runner, not in the container) can see the
+      # directory it is asked to save.
+      env:
+        PLATFORMIO_PLATFORMS_DIR: ${{ github.workspace }}/.pio-cache/platforms
+        PLATFORMIO_PACKAGES_DIR: ${{ github.workspace }}/.pio-cache/packages
+        PLATFORMIO_CACHE_DIR: ${{ github.workspace }}/.pio-cache/cache
+        # Rev 1.0 is the one board on esp-idf rather than arduino and
+        # downloads a separate SDK root; omitting this leaves it uncached.
+        ESPHOME_ESP_IDF_PREFIX: ${{ github.workspace }}/.pio-cache/idf
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v7
+
+      - name: Restore PlatformIO cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}/.pio-cache
+          key: pio-${{ needs.release-version.outputs.version }}
+          # Falls back to any prior cache on a pin bump, giving a partial hit
+          # rather than a fully cold run.
+          restore-keys: |
+            pio-
+
+      - name: Write dummy secrets
+        # The real secrets.yaml is gitignored and absent in CI. api_key is a
+        # dummy 32-byte key (base64 of dummy-api-key-for-ci-not-secret!) so the
+        # examples' api encryption validates.
+        run: |
+          echo 'wifi_ssid: "dummy-ssid"' > secrets.yaml
+          echo 'wifi_password: "dummy-password"' >> secrets.yaml
+          echo 'api_key: "ZHVtbXktYXBpLWtleS1mb3ItY2ktbm90LXNlY3JldCE="' >> secrets.yaml
+
+      - name: Localize examples to the working tree
+        run: python3 tools/localize-examples.py
+
       - name: Compile affected examples
-        if: steps.select.outputs.count != '0'
         env:
-          NAMES: ${{ steps.select.outputs.names }}
+          NAMES: ${{ matrix.names }}
         # Same reason as the config job's sweep: container steps default to
         # sh, and this uses bash arrays.
         shell: bash
@@ -364,7 +394,7 @@ jobs:
             for n in "${FAILED[@]}"; do echo "  $n"; done
             exit 1
           fi
-          echo "All affected examples compiled."
+          echo "All examples of this shard compiled."
 
       - name: Report PlatformIO cache size
         if: always()
