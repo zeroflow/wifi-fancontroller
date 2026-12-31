@@ -332,3 +332,43 @@ The module names the sensor it is reading in its boot log, so you can confirm fr
 :::caution[External sensors and startup]
 A sensor that needs time before its first reading (an SCD41 warming up, a BME680 on a long update interval, a Dallas probe) reports no value for a while after boot. The PID controller has no process variable during that window. The first write to the fans at boot comes from the manual-override fan restoring its state through the same output; with no reading yet, the module runs the fans at `pid_failsafe_speed` (default **100%**) instead of 0 %, until the first reading lands. The same applies later to a NAN reading (a sensor that reports NAN on a failed read, or a timeout filter). With the thermostat set to OFF the fans stay off. Keep the sensor's `update_interval` short if that matters to you. With the onboard HDC1080 the fans run at full speed for up to about 10 seconds after boot; `modules/bme680.yaml` defaults to a 60 second interval, which stretches it considerably.
 :::
+
+### Using a Home Assistant sensor
+
+Any numeric temperature sensor in Home Assistant can control the fans. Import it with ESPHome's `homeassistant` sensor platform, give it an `id`, and pass that id as `temperature_sensor_id`:
+
+```yaml
+sensor:
+  - platform: homeassistant
+    id: ha_temperature
+    entity_id: sensor.living_room_temperature
+
+packages:
+  # Use your own board revision here.
+  hardware:
+    url: https://github.com/zeroflow/wifi-fancontroller
+    ref: main
+    files: [hardware-rev-3.3.yaml]
+  temperature_pid:
+    url: https://github.com/zeroflow/wifi-fancontroller
+    ref: main
+    files:
+      - path: modules/temperature_pid.yaml
+        vars:
+          temperature_sensor_id: "ha_temperature"
+```
+
+Add these blocks to your own configuration and replace `sensor.living_room_temperature` with the entity ID of your sensor. If your configuration already has a `packages:` or `sensor:` block, merge the entries into it.
+
+- **Use the right id.** `temperature_sensor_id` takes the ESPHome `id` (`ha_temperature`), not the Home Assistant entity ID.
+- **Connect the board to Home Assistant.** The import needs the `api:` component, and the board must be added to Home Assistant through the ESPHome integration.
+- **Check the unit.** The number arrives exactly as Home Assistant shows it, and the module expects °C. For a sensor in °F, add a filter to the imported sensor: `filters: [{lambda: "return (x - 32) * 5 / 9;"}]`.
+- **No duplicate entity.** Without a `name`, the imported sensor stays internal and is not sent back to Home Assistant.
+
+:::caution[If Home Assistant becomes unavailable]
+If the sensor entity turns `unavailable` or `unknown`, the module runs the fans at `pid_failsafe_speed` (default **100%**) until a reading returns. There is no 60 second hold. With the thermostat set to OFF the fans stay off.
+
+If the board loses its connection to Home Assistant, the imported sensor keeps its last value and the fans keep following that old temperature. By default the board restarts after 15 minutes without an API client. After the restart there is no reading, so the fans run at that same speed until Home Assistant is back. With `api: reboot_timeout: 0s` this restart does not happen, and the old value stays in use until the connection returns.
+
+Where cooling is critical, use a sensor connected directly to the board.
+:::
