@@ -5,6 +5,8 @@ sidebar:
   order: 7
 ---
 
+import PresetCurves from '../../../../components/PresetCurves.astro';
+
 ## Purpose
 
 This optional module gives each fan its own **Manual**, **Silent**, **Balanced**, **Aggressive**, **Server**, or **Custom** profile and five editable temperature/speed pairs. Fans can follow different curves at the same time. All four curves use the same temperature sensor, which defaults to the onboard HDC1080.
@@ -51,6 +53,13 @@ The curve alone decides whether automatic output should be zero. A fan paused at
 ### Presets
 
 A preset replaces only the selected fan's ten curve values.
+
+<PresetCurves />
+
+- **Silent** has the gentlest slope and stops at 80%, even above 55 C. Choose it when noise matters more than the lowest temperature.
+- **Balanced** holds the module's default values and reaches 100% at 50 C.
+- **Aggressive** starts from 0% like Silent and Balanced, but rises quickly above 20 C and reaches 100% at 40 C.
+- **Server** never drops below 20%, so its fans are always driven, and it reaches 100% at 35 C.
 
 | Profile | Temperature / speed points | Speed at 30 C |
 | --- | --- | --- |

@@ -33,10 +33,10 @@ DocsEN.Dashes:
   - reference/modules/rpm-status-leds.md
   - reference/modules/stall-guard.md
   - reference/modules/temperature-curve-dual.md
-  - reference/modules/temperature-curve-per-fan.md
+  - reference/modules/temperature-curve-per-fan.mdx
   - reference/modules/temperature-curve-triple-independent.md
   - reference/modules/temperature-curve-triple.md
-  - reference/modules/temperature-curve.md
+  - reference/modules/temperature-curve.mdx
   - reference/modules/temperature-linear.md
   - reference/modules/temperature-pid.md
   - reference/modules/usr-buttons-mode.md

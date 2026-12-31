@@ -5,6 +5,8 @@ sidebar:
   order: 3
 ---
 
+import PresetCurves from '../../../../components/PresetCurves.astro';
+
 :::note[All Revisions]
 Works with all hardware revisions (Rev 1.0 through Rev 3.3).
 :::
@@ -85,6 +87,13 @@ The range, step and unit shown for the five Curve Temperature rows are the defau
 
 Apply a complete temperature curve with **Curve Preset Silent**, **Curve Preset Balanced**, **Curve Preset Aggressive**, or **Curve Preset Server** in Home Assistant or the device web UI (when enabled).
 
+<PresetCurves />
+
+- **Silent** has the gentlest slope and stops at 80%, even above 55 C. Choose it when noise matters more than the lowest temperature.
+- **Balanced** holds the module's default values and reaches 100% at 50 C.
+- **Aggressive** starts from 0% like Silent and Balanced, but rises quickly above 20 C and reaches 100% at 40 C.
+- **Server** never drops below 20%, so its fans are always driven, and it reaches 100% at 35 C.
+
 | Preset | Temperature / speed points | Speed at 30 C |
 | ------ | -------------------------- | ------------- |
 | Silent | 20 C / 0%, 25 C / 20%, 35 C / 40%, 45 C / 60%, 55 C / 80% | 30% |
@@ -96,7 +105,7 @@ For example, press **Curve Preset Server** to make the fans run at 75% at 30 C. 
 
 Each button replaces all ten curve values and immediately recalculates the output. You can then fine-tune the number entities; no reflashing is needed. Values are saved using the existing number entities' restore behavior (allow the configured flash write interval before cutting power). Restarting does not reapply a preset over your saved edits.
 
-Presets only affect fans whose **Auto Control Fan** switch is on and which are not in manual override. Safety floors still apply. Preset buttons are included with `modules/temperature_curve.yaml`; the dual and triple curve modules have separate controls.
+Presets only affect fans whose **Auto Control Fan** switch is on and which are not in manual override. Safety floors still apply. Preset buttons are included with `modules/temperature_curve.yaml`; the dual and triple curve modules have separate controls. [Temperature Curve Per Fan](/reference/modules/temperature-curve-per-fan/) offers the same four curves in a profile selector for each fan.
 
 ### Sensor Entities
 
