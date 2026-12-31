@@ -5,6 +5,8 @@ sidebar:
   order: 3
 ---
 
+import PresetCurves from '../../../../components/PresetCurves.astro';
+
 :::note[All Revisions]
 Works with all hardware revisions (Rev 1.0 through Rev 3.3).
 :::
@@ -85,6 +87,13 @@ The range, step and unit shown for the five Curve Temperature rows are the defau
 
 Apply a complete temperature curve with **Curve Preset Silent**, **Curve Preset Balanced**, **Curve Preset Aggressive**, or **Curve Preset Server** in Home Assistant or the device web UI (when enabled).
 
+<PresetCurves />
+
+- **Silent** has the gentlest slope and stops at 80%, even above 55 C. Choose it when noise matters more than the lowest temperature.
+- **Balanced** holds the module's default values and reaches 100% at 50 C.
+- **Aggressive** starts from 0% like Silent and Balanced, but rises quickly above 20 C and reaches 100% at 40 C.
+- **Server** never drops below 20%, so its fans are always driven, and it reaches 100% at 35 C.
+
 | Preset | Temperature / speed points | Speed at 30 C |
 | ------ | -------------------------- | ------------- |
 | Silent | 20 C / 0%, 25 C / 20%, 35 C / 40%, 45 C / 60%, 55 C / 80% | 30% |
@@ -96,7 +105,7 @@ For example, press **Curve Preset Server** to make the fans run at 75% at 30 C. 
 
 Each button replaces all ten curve values and immediately recalculates the output. You can then fine-tune the number entities; no reflashing is needed. Values are saved using the existing number entities' restore behavior (allow the configured flash write interval before cutting power). Restarting does not reapply a preset over your saved edits.
 
-Presets only affect fans whose **Auto Control Fan** switch is on and which are not in manual override. Safety floors still apply. Preset buttons are included with `modules/temperature_curve.yaml`; the dual and triple curve modules have separate controls.
+Presets only affect fans whose **Auto Control Fan** switch is on and which are not in manual override. Safety floors still apply. Preset buttons are included with `modules/temperature_curve.yaml`; the dual and triple curve modules have separate controls. [Temperature Curve Per Fan](/reference/modules/temperature-curve-per-fan/) offers the same four curves in a profile selector for each fan.
 
 ### Sensor Entities
 
@@ -385,6 +394,46 @@ The module names the sensor it is reading in its boot log, so you can confirm fr
 
 :::caution[External sensors and startup]
 A sensor that needs time before its first reading (an SCD41 warming up, a BME680 on a long update interval, a Dallas probe) reports no value for a while after boot. With no reading this module holds the last speed for 60 seconds and then commands `curve_failsafe_speed` (default **100%**) until a reading lands; right after boot there is no last speed, so if the module evaluates before the first reading (it polls every 10 seconds) the fans run at the failsafe speed until that reading lands. The same applies when a sensor stops answering later. Keep the sensor's `update_interval` short so the fans are not held at full speed longer than needed. With the onboard HDC1080 the fans run at full speed for up to about 10 seconds after boot; `modules/bme680.yaml` defaults to a 60 second interval, which stretches it considerably.
+:::
+
+### Using a Home Assistant sensor
+
+Any numeric temperature sensor in Home Assistant can control the fans. Import it with ESPHome's `homeassistant` sensor platform, give it an `id`, and pass that id as `temperature_sensor_id`:
+
+```yaml
+sensor:
+  - platform: homeassistant
+    id: ha_temperature
+    entity_id: sensor.living_room_temperature
+
+packages:
+  # Use your own board revision here.
+  hardware:
+    url: https://github.com/zeroflow/wifi-fancontroller
+    ref: main
+    files: [hardware-rev-3.3.yaml]
+  temperature_curve:
+    url: https://github.com/zeroflow/wifi-fancontroller
+    ref: main
+    files:
+      - path: modules/temperature_curve.yaml
+        vars:
+          temperature_sensor_id: "ha_temperature"
+```
+
+Add these blocks to your own configuration and replace `sensor.living_room_temperature` with the entity ID of your sensor. If your configuration already has a `packages:` or `sensor:` block, merge the entries into it.
+
+- **Use the right id.** `temperature_sensor_id` takes the ESPHome `id` (`ha_temperature`), not the Home Assistant entity ID.
+- **Connect the board to Home Assistant.** The import needs the `api:` component, and the board must be added to Home Assistant through the ESPHome integration.
+- **Check the unit.** The number arrives exactly as Home Assistant shows it, and the module expects °C. For a sensor in °F, add a filter to the imported sensor: `filters: [{lambda: "return (x - 32) * 5 / 9;"}]`.
+- **No duplicate entity.** Without a `name`, the imported sensor stays internal and is not sent back to Home Assistant.
+
+:::caution[If Home Assistant becomes unavailable]
+If the sensor entity turns `unavailable` or `unknown`, the module holds the last speed for 60 seconds. It then runs the fans at `curve_failsafe_speed` (default **100%**) until a reading returns.
+
+If the board loses its connection to Home Assistant, the imported sensor keeps its last value and the fans keep following that old temperature. By default the board restarts after 15 minutes without an API client. After the restart there is no reading, so the fans run at that same speed until Home Assistant is back. With `api: reboot_timeout: 0s` this restart does not happen, and the old value stays in use until the connection returns.
+
+Where cooling is critical, use a sensor connected directly to the board.
 :::
 
 ## Controlling From Humidity

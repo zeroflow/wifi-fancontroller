@@ -1,0 +1,186 @@
+---
+// Line chart comparing the four named temperature curves. Static SVG rendered
+// at build time; the script only adds the crosshair with the speed readout.
+import { curvePresets } from '../data/curvePresets';
+
+const W = 680;
+const H = 380;
+const M = { left: 54, right: 16, top: 32, bottom: 46 };
+const T_MIN = 10;
+const T_MAX = 60;
+const x = (t: number) => M.left + ((t - T_MIN) / (T_MAX - T_MIN)) * (W - M.left - M.right);
+const y = (s: number) => H - M.bottom - (s / 100) * (H - M.top - M.bottom);
+
+// The first and last speed hold beyond the outer points, as in the firmware.
+const path = (points: [number, number][]) =>
+  [[T_MIN, points[0][1]], ...points, [T_MAX, points[points.length - 1][1]]]
+    .map(([t, s], i) => `${i ? 'L' : 'M'}${x(t).toFixed(1)} ${y(s).toFixed(1)}`)
+    .join(' ');
+
+// Server and Aggressive reach 100% only 5 °C apart, so their labels lean away
+// from each other.
+const anchor: Record<string, 'start' | 'middle' | 'end'> = { Server: 'end', Aggressive: 'start' };
+const temps = [10, 20, 30, 40, 50, 60];
+const speeds = [0, 25, 50, 75, 100];
+const geometry = { W, H, M, T_MIN, T_MAX, presets: curvePresets };
+---
+
+<figure class="preset-curves not-content" data-geometry={JSON.stringify(geometry)}>
+  <figcaption>Fan speed over temperature for each preset</figcaption>
+  <ul class="legend">
+    {curvePresets.map((p, i) => <li><span class={`key bg${i + 1}`} />{p.name}</li>)}
+  </ul>
+  <div class="scroll">
+    <div class="plot">
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        tabindex="0"
+        aria-label="Line chart of fan speed over temperature for the Silent, Balanced, Aggressive and Server presets. The table below lists all points."
+      >
+        {speeds.map((s) => (
+          <>
+            <line class={s ? 'grid' : 'axis'} x1={M.left} x2={W - M.right} y1={y(s)} y2={y(s)} />
+            <text class="tick" x={M.left - 8} y={y(s) + 4} text-anchor="end">{s}%</text>
+          </>
+        ))}
+        {temps.map((t) => (
+          <text class="tick" x={x(t)} y={H - M.bottom + 20} text-anchor="middle">{t}</text>
+        ))}
+        <text class="tick" x={(M.left + W - M.right) / 2} y={H - 6} text-anchor="middle">Temperature (°C)</text>
+        {curvePresets.map((p, i) => <path class={`line s${i + 1}`} d={path(p.points)} />)}
+        {curvePresets.map((p, i) => p.points.map(([t, s]) => (
+          <circle class={`dot bg${i + 1}`} cx={x(t)} cy={y(s)} r="4.5" />
+        )))}
+        {curvePresets.map((p) => {
+          const [t, s] = p.points[p.points.length - 1];
+          return <text class="name" x={x(t)} y={y(s) - 12} text-anchor={anchor[p.name] ?? 'middle'}>{p.name}</text>;
+        })}
+        <line class="cross" y1={M.top} y2={H - M.bottom} visibility="hidden" />
+      </svg>
+      <div class="tip" hidden>
+        <strong></strong>
+        {curvePresets.map((p, i) => (
+          <div><span class={`key bg${i + 1}`} />{p.name}<b></b></div>
+        ))}
+      </div>
+    </div>
+  </div>
+</figure>
+
+<style>
+  .preset-curves {
+    --surface: var(--sl-color-bg);
+    --ink: var(--sl-color-white);
+    --muted: var(--sl-color-gray-3);
+    --grid: #303236;
+    --base: #55585f;
+    --c1: #338ced;
+    --c2: #e76624;
+    --c3: #00a888;
+    --c4: #d28e05;
+    margin: 1.5rem 0;
+    color: var(--ink);
+    font-size: 0.875rem;
+  }
+  :global([data-theme='light']) .preset-curves {
+    --grid: #e7e7e7;
+    --base: #c2c2c2;
+    --c1: #257de0;
+    --c2: #f47230;
+    --c3: #00b894;
+    --c4: #f2a600;
+  }
+  figcaption { font-weight: 600; }
+  .legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0.5rem 0; padding: 0; list-style: none; }
+  .legend li { display: flex; align-items: center; }
+  .key { display: inline-block; width: 14px; height: 3px; margin-right: 0.5rem; border-radius: 2px; }
+  .scroll { overflow-x: auto; }
+  .plot { position: relative; min-width: 500px; max-width: 760px; }
+  svg { display: block; width: 100%; height: auto; }
+  text { font-size: 13px; fill: var(--muted); }
+  .tick { font-variant-numeric: tabular-nums; }
+  .name { fill: var(--ink); font-weight: 600; }
+  .grid { stroke: var(--grid); }
+  .axis, .cross { stroke: var(--base); }
+  .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .dot { stroke: var(--surface); stroke-width: 2; }
+  .s1 { stroke: var(--c1); }
+  .s2 { stroke: var(--c2); }
+  .s3 { stroke: var(--c3); }
+  .s4 { stroke: var(--c4); }
+  .bg1 { background: var(--c1); fill: var(--c1); }
+  .bg2 { background: var(--c2); fill: var(--c2); }
+  .bg3 { background: var(--c3); fill: var(--c3); }
+  .bg4 { background: var(--c4); fill: var(--c4); }
+  .tip {
+    position: absolute;
+    top: 38%;
+    min-width: 9.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--base);
+    border-radius: 6px;
+    background: var(--surface);
+    pointer-events: none;
+  }
+  .tip[hidden] { display: none; }
+  .tip div { display: flex; align-items: center; }
+  .tip b { margin-left: auto; padding-left: 1rem; font-variant-numeric: tabular-nums; }
+</style>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('.preset-curves')) {
+    const { W, M, T_MIN, T_MAX, presets } = JSON.parse(root.dataset.geometry!);
+    const svg = root.querySelector('svg')!;
+    const cross = root.querySelector('.cross')!;
+    const tip = root.querySelector<HTMLElement>('.tip')!;
+    const values = tip.querySelectorAll('b');
+    const plotWidth = W - M.left - M.right;
+    let temp = 30;
+
+    const speedAt = (points: [number, number][], t: number) => {
+      if (t <= points[0][0]) return points[0][1];
+      for (let i = 1; i < points.length; i++) {
+        const [t0, s0] = points[i - 1];
+        const [t1, s1] = points[i];
+        if (t <= t1) return s0 + ((t - t0) / (t1 - t0)) * (s1 - s0);
+      }
+      return points[points.length - 1][1];
+    };
+
+    const show = (t: number) => {
+      temp = Math.min(T_MAX, Math.max(T_MIN, Math.round(t)));
+      const px = M.left + ((temp - T_MIN) / (T_MAX - T_MIN)) * plotWidth;
+      cross.setAttribute('x1', String(px));
+      cross.setAttribute('x2', String(px));
+      cross.setAttribute('visibility', 'visible');
+      tip.querySelector('strong')!.textContent = `${temp} °C`;
+      presets.forEach((p: { points: [number, number][] }, i: number) => {
+        values[i].textContent = `${Math.round(speedAt(p.points, temp))}%`;
+      });
+      tip.hidden = false;
+      const left = px / W < 0.5;
+      tip.style.left = left ? `calc(${(px / W) * 100}% + 12px)` : 'auto';
+      tip.style.right = left ? 'auto' : `calc(${(1 - px / W) * 100}% + 12px)`;
+    };
+    const hide = () => {
+      tip.hidden = true;
+      cross.setAttribute('visibility', 'hidden');
+    };
+    const fromPointer = (e: PointerEvent) => {
+      const box = svg.getBoundingClientRect();
+      show(T_MIN + ((((e.clientX - box.left) / box.width) * W - M.left) / plotWidth) * (T_MAX - T_MIN));
+    };
+
+    svg.addEventListener('pointermove', fromPointer);
+    svg.addEventListener('pointerdown', fromPointer);
+    svg.addEventListener('pointerleave', hide);
+    svg.addEventListener('focus', () => { if (svg.matches(':focus-visible')) show(temp); });
+    svg.addEventListener('blur', hide);
+    svg.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      show(temp + (e.key === 'ArrowRight' ? 1 : -1));
+    });
+  }
+</script>

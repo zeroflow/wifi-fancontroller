@@ -5,6 +5,8 @@ sidebar:
   order: 7
 ---
 
+import PresetCurves from '../../../../components/PresetCurves.astro';
+
 ## Purpose
 
 This optional module gives each fan its own **Manual**, **Silent**, **Balanced**, **Aggressive**, **Server**, or **Custom** profile and five editable temperature/speed pairs. Fans can follow different curves at the same time. All four curves use the same temperature sensor, which defaults to the onboard HDC1080.
@@ -51,6 +53,13 @@ The curve alone decides whether automatic output should be zero. A fan paused at
 ### Presets
 
 A preset replaces only the selected fan's ten curve values.
+
+<PresetCurves />
+
+- **Silent** has the gentlest slope and stops at 80%, even above 55 C. Choose it when noise matters more than the lowest temperature.
+- **Balanced** holds the module's default values and reaches 100% at 50 C.
+- **Aggressive** starts from 0% like Silent and Balanced, but rises quickly above 20 C and reaches 100% at 40 C.
+- **Server** never drops below 20%, so its fans are always driven, and it reaches 100% at 35 C.
 
 | Profile | Temperature / speed points | Speed at 30 C |
 | --- | --- | --- |
@@ -100,6 +109,52 @@ substitutions:
   # Optional external temperature sensor already declared elsewhere:
   # temperature_sensor_id: cabinet_temperature
 ```
+
+## Controlling From a Different Sensor
+
+By default the module reads `fancontroller_temperature`, the onboard HDC1080. Set `temperature_sensor_id` to the id of any other temperature sensor in your configuration to control from that instead. All four fans read the same sensor; only their curves differ.
+
+This works for sensors on the Qwiic port, such as `bme680_temperature` from [BME680](/reference/qwiic/examples/bme680/) or `scd41_temperature` from [SCD41](/reference/qwiic/examples/scd41/), and for sensors imported from Home Assistant. A misspelled id fails the build rather than quietly falling back to the onboard sensor.
+
+### Using a Home Assistant sensor
+
+Any numeric temperature sensor in Home Assistant can control the fans. Import it with ESPHome's `homeassistant` sensor platform, give it an `id`, and pass that id as `temperature_sensor_id`:
+
+```yaml
+sensor:
+  - platform: homeassistant
+    id: ha_temperature
+    entity_id: sensor.living_room_temperature
+
+packages:
+  # Use your own board revision here.
+  hardware:
+    url: https://github.com/zeroflow/wifi-fancontroller
+    ref: main
+    files: [hardware-rev-3.3.yaml]
+  temperature_curve_per_fan:
+    url: https://github.com/zeroflow/wifi-fancontroller
+    ref: main
+    files:
+      - path: modules/temperature_curve_per_fan.yaml
+        vars:
+          temperature_sensor_id: "ha_temperature"
+```
+
+Add these blocks to your own configuration and replace `sensor.living_room_temperature` with the entity ID of your sensor. If your configuration already has a `packages:` or `sensor:` block, merge the entries into it.
+
+- **Use the right id.** `temperature_sensor_id` takes the ESPHome `id` (`ha_temperature`), not the Home Assistant entity ID.
+- **Connect the board to Home Assistant.** The import needs the `api:` component, and the board must be added to Home Assistant through the ESPHome integration.
+- **Check the unit.** The number arrives exactly as Home Assistant shows it, and the module expects °C. For a sensor in °F, add a filter to the imported sensor: `filters: [{lambda: "return (x - 32) * 5 / 9;"}]`.
+- **No duplicate entity.** Without a `name`, the imported sensor stays internal and is not sent back to Home Assistant.
+
+:::caution[If Home Assistant becomes unavailable]
+If the sensor entity turns `unavailable` or `unknown`, fans with an active curve hold their last speed for 60 seconds. They then run at `curve_failsafe_speed` (default **100%**) until a reading returns. Fans in **Manual** keep the speed you set.
+
+If the board loses its connection to Home Assistant, the imported sensor keeps its last value and the fans keep following that old temperature. By default the board restarts after 15 minutes without an API client. After the restart there is no reading, so the fans run at that same speed until Home Assistant is back. With `api: reboot_timeout: 0s` this restart does not happen, and the old value stays in use until the connection returns.
+
+Where cooling is critical, use a sensor connected directly to the board.
+:::
 
 ## Automations
 

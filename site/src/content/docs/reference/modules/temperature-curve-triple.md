@@ -71,11 +71,19 @@ If you see that, check the spelling of your sensor ids first. The value must be 
 
 ### When a source sensor goes unavailable
 
-A sensor reads NAN whenever it has no value, which for a `platform: homeassistant` sensor happens while the Home Assistant entity is unavailable, while HA restarts, or simply before the first state arrives. A brief NAN is normal and must not disturb the fans.
+A sensor reads NAN whenever it has no value, which for a `platform: homeassistant` sensor happens while the Home Assistant entity is unavailable, or simply before the first state arrives. A brief NAN is normal and must not disturb the fans.
 
 The module holds the last good reading for 60 seconds and keeps controlling from it. If the sensor has still not recovered by then, it triggers the failsafe. In `hold` mode the 60 second window does not expire; control simply continues from the last good reading until the sensor returns. Entry into the hold, expiry into the failsafe (or the fault condition persisting, in `hold` mode), and recovery are each logged at warning level.
 
 Switching profiles discards the held value. Holding one profile's flow temperature and feeding it into another profile's ambient curve would produce a plausible looking but wrong speed.
+
+:::caution[If Home Assistant becomes unavailable]
+If the board loses its connection to Home Assistant, an imported sensor keeps its last value and the fans keep following that old temperature. Neither the 60 second hold nor the failsafe starts, because the reading is not NAN.
+
+By default the board restarts after 15 minutes without an API client. After the restart there is no reading, so a profile that uses an imported sensor runs the fans at `curve_failsafe_speed` (default **100%**) until Home Assistant is back. This also applies in `hold` mode, because there is no earlier reading to hold. With `api: reboot_timeout: 0s` this restart does not happen, and the old value stays in use until the connection returns.
+
+Where cooling is critical, use a sensor connected directly to the board.
+:::
 
 ## Renaming a profile renames its Home Assistant entities
 
